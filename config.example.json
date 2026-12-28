@@ -1,0 +1,4 @@
+{
+  "words": ["MyApp", "Kubernetes", "names speech recognition gets wrong"],
+  "alwaysAsk": ["my-release-script", "another regular expression"]
+}

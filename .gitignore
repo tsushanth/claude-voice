@@ -1,0 +1,5 @@
+node_modules/
+state/
+*.log
+models/
+config.local.json
