@@ -40,3 +40,8 @@ test('a busy session is followed until it is idle, then its answer is told once'
   b.watches.set('v9', { id: 's1', name: 'n', at: 0 }); await b.poll(1); assert.equal(said.length, 0); assert.equal(b.state().sessions[0].waiting, 1); assert.equal(b.state().sessions[0].asked, true);
   status = 'idle'; msgs = [...msgs, asst('all finished')]; await b.poll(2); await b.poll(3); assert.equal(said.length, 1); assert.match(said[0], /all finished/); assert.equal(b.watches.size, 0);
 });
+import { appLink } from '../src/ledger.mjs'; import { writeFileSync } from 'node:fs';
+test('a session links to its own Claude page only with a valid Remote Control id', async () => {
+  const d = mkdtempSync(tmpdir() + '/cvs'); writeFileSync(d + '/1.json', '{"bridgeSessionId":"session_01Ab"}'); writeFileSync(d + '/2.json', '{"bridgeSessionId":"x\\" onclick=1"}'); writeFileSync(d + '/3.json', '{}');
+  assert.equal(await appLink(1, d), 'https://claude.ai/code/session_01Ab'); for (const p of [2, 3, 4]) assert.equal(await appLink(p, d), undefined);
+});

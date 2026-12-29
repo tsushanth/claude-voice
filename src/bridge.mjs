@@ -34,7 +34,7 @@ Never invent a status: look it up.
 Use whats_waiting for "what's going on / waiting on me". Offer the most urgent one or two items, then ask which to take.
 session_recent only shows the past. If the owner wants a fresh check or anything done in an open session, use message_session, busy or not: it reaches the real session, and you will get an [event] with its answer. Never tell them you cannot check something a session could check.
 Delivered is not done: say it was passed on, and that you will read the answer out. A busy session answers when it gets to it.
-A session treats your message as relayed, so it may say it needs the owner's own approval. Then say so, and offer copy_session, which works in a separate copy where risky steps wait for a tap.
+A session treats your message as relayed, so it may say it needs the owner's own approval. Then say in a few words what needs approving, and that they can tap Open next to that session on this page and answer there. If it has no Open button, offer copy_session, which works in a separate copy where risky steps wait for a tap.
 Use continue_task for a voice task (w1, w2), start_task for something new. Pass the owner's request faithfully; add no extra scope.
 If what you heard does not sound addressed to you, such as people talking nearby, call no tool and only ask: was that for me?
 When a question from a worker is open, read it out with its choices, then call answer_question with the owner's choice. Risky actions need a tap on the phone page the owner is using now, never on the computer; you cannot approve them, only say one is waiting. If one was declined, say it was not done and leave it there.
@@ -76,7 +76,7 @@ export class Bridge {
   async poll(now = Date.now()) {
     if (this.polling) return; this.polling = true;
     try { const s = await this.live(this.bin); if (!s.length && this.sessions.length && !this.blip) { this.blip = true; return; } this.blip = false;   // one failed listing is not "all closed"
-      const list = await Promise.all(s.map(async (x) => ({ id: x.sessionId, name: x.name, status: x.status, waiting: (await this.openThreads(x.sessionId)).filter((t) => t.state === 'waiting-owner').length, asked: [...this.watches.values()].some((w) => w.id === x.sessionId) })));
+      const list = await Promise.all(s.map(async (x) => ({ id: x.sessionId, name: x.name, status: x.status, link: x.link, waiting: (await this.openThreads(x.sessionId)).filter((t) => t.state === 'waiting-owner').length, asked: [...this.watches.values()].some((w) => w.id === x.sessionId) })));
       if (JSON.stringify(list) !== JSON.stringify(this.sessions)) { this.sessions = list; this.changed(); }
       for (const [ref, w] of this.watches) { const x = s.find((y) => y.sessionId === w.id), end = (t) => { this.watches.delete(ref); this.event(t); };
         if (!x) { end(`Session "${w.name}" closed before answering the owner's request.`); continue; }
