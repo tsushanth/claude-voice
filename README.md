@@ -36,7 +36,7 @@ flowchart LR
 What happens when you say "tell billing to use US dollars":
 
 1. **Your phone records one turn.** It starts when it hears a voice and stops after 1.5 seconds of silence.
-2. **Your Mac turns it into text** with Whisper. The audio stays on the Mac and isn't saved.
+2. **Your Mac turns it into text** with Whisper, after a quick check that someone actually spoke. The audio stays on the Mac and isn't saved.
 3. **The voice line decides what you meant.** This is a small Claude model with only a few tools: list sessions, read recent messages, pass on a message, start or stop a task, submit an answer. It can't edit files or run commands. If your words sound cut off, or two sessions could match, it asks you.
 4. **The request goes to the right session**, along with the exact words that were heard, so the session can spot a mishearing.
 5. **The voice line waits for the answer and reads you a short version.** You can ask for something else in the meantime.

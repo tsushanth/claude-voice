@@ -9,6 +9,8 @@ for c in node claude whisper-server; do command -v $c >/dev/null || { echo "Miss
 SHA=394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2; M=models/turbo.bin; mkdir -p models state; chmod 700 state
 if [ ! -f $M ]; then echo "Downloading the speech model (574 MB)"; curl -fL --progress-bar -o $M.part https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin; mv $M.part $M; fi
 [ "$(shasum -a 256 $M | cut -d' ' -f1)" = $SHA ] || { echo "Speech model checksum mismatch: delete $M and run again"; exit 1; }
+VSHA=29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf; V=models/silero.bin # small check for whether anyone spoke; optional
+if [ ! -f $V ]; then curl -fsSL -o $V.part https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin && [ "$(shasum -a 256 $V.part | cut -d' ' -f1)" = $VSHA ] && mv $V.part $V || { rm -f $V.part; echo "Could not get the speech detector; continuing without it"; }; fi
 # node must be the service itself: macOS grants folder access per program
 cat > "$PLIST" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

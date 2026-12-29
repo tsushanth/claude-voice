@@ -11,7 +11,7 @@ test('pairing: one use, expires, five tries, only hashes stored', () => { const 
 test('sentences stream', () => { const o = []; const s = sentencer((x) => o.push(x)); s.add('Hi the'); s.add('re. How are'); assert.deepEqual(o, ['Hi there.']); s.flush(); assert.deepEqual(o, ['Hi there.', 'How are']); });
 test('api key never reaches a session', () => { Object.assign(process.env, { ['ANTHROPIC' + '_API_KEY']: 'x' }); assert.equal('ANTHROPIC_API_KEY' in planEnv(), false); delete process.env.ANTHROPIC_API_KEY; });
 test('a worker report cannot start work; a spoken turn can', async () => { const b = new Bridge({ pending: new Pending({ timeoutMs: 10 }), emit() {}, live: async () => [{ sessionId: 's1', name: 'n', status: 'busy', cwd: '/' }], queryFn: () => ({ async *[Symbol.asyncIterator]() {} }) }); const t = Object.fromEntries(b.tools().map((x) => [x.name, x])); const go = async (n, a) => (await t[n].handler(a, {})).content[0].text; b.current = 'event'; assert.match(await go('start_task', { title: 'x', instruction: 'y' }), /Refused/); assert.equal(b.workers.size, 0); b.current = 'owner'; assert.match(await go('copy_session', { id: 's1', title: 'n', instruction: 'y' }), /busy/); assert.match(await go('message_session', { id: 's1', instruction: 'y' }), /Not delivered/); assert.equal(b.watches.size, 0); assert.equal(await go('start_task', { title: 'x', instruction: 'y' }), 'Started.'); assert.equal(b.workers.size, 1); });
-import { Vad, wav, boost } from '../public/ear.js'; import { clean, isSleep } from '../src/stt.mjs';
+import { Vad, wav, boost } from '../public/ear.js'; import { clean, isSleep, isEcho, hear, hasSpeech } from '../src/stt.mjs';
 const run = (v, seq) => { const o = []; for (const [rms, ms] of seq) for (let i = 0; i < ms; i += 43) { const r = v.feed(rms, 43); if (r) o.push(r); } return o; };
 test('a one second pause does not end the turn; silence does', () => { assert.deepEqual(run(new Vad(), [[0.003, 900], [0.03, 900], [0.003, 1000], [0.03, 900], [0.003, 1700]]), ['start', 'end']); });
 test('a click is dropped, silence never starts', () => { assert.deepEqual(run(new Vad(), [[0.003, 500], [0.05, 130], [0.003, 1700]]), ['start', 'drop']); assert.deepEqual(run(new Vad(), [[0.003, 9000]]), []); });
@@ -49,3 +49,11 @@ test('a session links to its own Claude page only with a valid Remote Control id
   const d = mkdtempSync(tmpdir() + '/cvs'); writeFileSync(d + '/1.json', '{"bridgeSessionId":"session_01Ab"}'); writeFileSync(d + '/2.json', '{"bridgeSessionId":"x\\" onclick=1"}'); writeFileSync(d + '/3.json', '{}');
   assert.equal(await appLink(1, d), 'https://claude.ai/code/session_01Ab'); for (const p of [2, 3, 4]) assert.equal(await appLink(p, d), undefined);
 });
+test('the spelling hint coming back is not speech; naming a few projects is', () => { const l = ['MyApp', 'Kube Tool', 'Notes', 'Billing'];
+  for (const t of ['The owner talks about MyApp, Kube Tool,', 'MyApp, Kube Tool, Notes, Billing.', 'Go to sleep. Stop listening. MyApp, Kube Tool, Notes, and Billing']) assert.ok(isEcho(t, l), t);
+  for (const t of ['MyApp', 'MyApp and Notes', 'Check MyApp, Kube Tool, Notes and Billing', '']) assert.ok(!isEcho(t, l), t); });
+test('no speech means nothing is written down; a missing or broken detector never blocks speech', async () => { let n = 0; const write = async () => (n++, 'Hello there.');
+  assert.equal(await hear('', { speech: async () => false, write }), ''); assert.equal(n, 0); assert.equal(await hear('', { speech: async () => true, write }), 'Hello there.');
+  assert.equal(await hear('', { speech: async () => true, write: async () => 'The owner talks about MyApp,' }), '');
+  assert.equal(await hasSpeech(Buffer.alloc(9), { model: '/none', bin: 'x' }), true); const err = console.error; console.error = () => {}; assert.equal(await hasSpeech(Buffer.alloc(9), { model: '/etc/hosts', bin: '/no/such/program' }), true); console.error = err;
+  assert.equal(await hasSpeech(Buffer.alloc(9), { model: '/etc/hosts', bin: '/usr/bin/false' }), true); });
