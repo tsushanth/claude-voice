@@ -57,3 +57,16 @@ test('no speech means nothing is written down; a missing or broken detector neve
   assert.equal(await hear('', { speech: async () => true, write: async () => 'The owner talks about MyApp,' }), '');
   assert.equal(await hasSpeech(Buffer.alloc(9), { model: '/none', bin: 'x' }), true); const err = console.error; console.error = () => {}; assert.equal(await hasSpeech(Buffer.alloc(9), { model: '/etc/hosts', bin: '/no/such/program' }), true); console.error = err;
   assert.equal(await hasSpeech(Buffer.alloc(9), { model: '/etc/hosts', bin: '/usr/bin/false' }), true); });
+import { Voice, samples, NEED } from '../src/voice.mjs';
+test('voice check: ten whispers teach it, others are refused, only patterns are stored, forgetting clears it', () => {
+  const f = mkdtempSync(tmpdir() + '/cv') + '/v.json', w = (n) => { const b = Buffer.alloc(44 + 64000); b.writeInt16LE(n, 44 + 32000); return b; };
+  // stand-in model: the marker value in the middle picks whose voice it is
+  const print = (s) => { const k = Math.round(Math.max(...s) * 32768); return k > 900 ? [0.1, 1, 0] : [1, 0.02 * (k % 7), 0.1]; };
+  const v = new Voice(f, print); assert.equal(v.match(w(1)), null); assert.match(v.teach(w(1), { from: 0.9, to: 1.1 }).error, /short/);
+  v.start(); for (let i = 0; i < NEED - 1; i++) assert.equal(v.teach(w(i + 1)).taught, false); const odd = v.teach(w(1000)); assert.match(odd.error, /different/); assert.equal(odd.count, NEED - 1);
+  assert.equal(v.teach(w(3)).taught, true); assert.equal(v.match(w(5)), true); assert.equal(v.match(w(1000)), false); assert.deepEqual(Object.keys(JSON.parse(readFileSync(f))), ['taught']);
+  const again = new Voice(f, print); assert.equal(again.match(w(5)), true); for (let i = 0; i < 50; i++) again.learn(w(4)); assert.equal(again.taught.length, 40);
+  assert.equal(new Voice(f, null).match(w(5)), null); again.forget(); assert.equal(new Voice(f, print).match(w(5)), null); });
+test('the voice check hears only the spoken part, and a stranger is not written down', async () => { assert.equal(samples(Buffer.alloc(44 + 96000), { from: 1, to: 2 }).length, 20800);
+  let n = 0; assert.equal(await hear(Buffer.alloc(9), { speech: async () => ({ from: 0, to: 1 }), mine: () => false, write: async () => (n++, 'x') }), null); assert.equal(n, 0);
+  assert.equal(await hear(Buffer.alloc(9), { speech: async () => true, mine: () => null, write: async () => 'Hi there.' }), 'Hi there.'); });

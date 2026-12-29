@@ -11,6 +11,8 @@ if [ ! -f $M ]; then echo "Downloading the speech model (574 MB)"; curl -fL --pr
 [ "$(shasum -a 256 $M | cut -d' ' -f1)" = $SHA ] || { echo "Speech model checksum mismatch: delete $M and run again"; exit 1; }
 VSHA=29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf; V=models/silero.bin # small check for whether anyone spoke; optional
 if [ ! -f $V ]; then curl -fsSL -o $V.part https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin && [ "$(shasum -a 256 $V.part | cut -d' ' -f1)" = $VSHA ] && mv $V.part $V || { rm -f $V.part; echo "Could not get the speech detector; continuing without it"; }; fi
+OSHA=ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b; O=models/voice.onnx # tells the owner's whisper from other people; optional
+if [ ! -f $O ]; then curl -fsSL -o $O.part https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx && [ "$(shasum -a 256 $O.part | cut -d' ' -f1)" = $OSHA ] && mv $O.part $O || { rm -f $O.part; echo "Could not get the voice check; continuing without it"; }; fi
 # node must be the service itself: macOS grants folder access per program
 cat > "$PLIST" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
