@@ -18,3 +18,8 @@ test('a click is dropped, silence never starts', () => { assert.deepEqual(run(ne
 test('wav is 16 kHz mono', () => { const b = wav([new Float32Array(48000)], 48000); assert.equal(b.byteLength, 44 + 32000); });
 test('whisper silence phrases are ignored', () => { assert.equal(clean(' [BLANK_AUDIO]'), ''); assert.equal(clean('Thank you.'), ''); assert.equal(clean(' Check  it. '), 'Check it.'); });
 test('sleep words', () => { for (const t of ['Go to sleep.', 'Okay, go to sleep now.', 'Stop listening']) assert.ok(isSleep(t), t); assert.ok(!isSleep('Tell the build session to stop listening on port 80 and restart')); });
+test('warm-up sends valid silence, is throttled, and retries after a failure', async () => {
+  const { warm, silence } = await import('../src/stt.mjs'); const b = silence(500); assert.equal(b.length, 44 + 16000); assert.equal(b.readUInt32LE(40), 16000);
+  let n = 0; const run = async () => { n++; }; assert.equal(await warm(async () => { throw new Error('down'); }, 1e6), false);
+  assert.equal(await warm(run, 1e6 + 1), true); assert.equal(await warm(run, 1e6 + 2e4), false); assert.equal(await warm(run, 1e6 + 4e4), true); assert.equal(n, 2);
+});
