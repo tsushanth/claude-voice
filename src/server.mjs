@@ -5,10 +5,12 @@ import { homedir, networkInterfaces } from 'node:os';
 import { Auth } from './auth.mjs';
 import { Pending } from './pending.mjs';
 import { Bridge } from './bridge.mjs';
-import { startStt, hear, isSleep, warm } from './stt.mjs';
+import { startStt, hear, hasSpeech, isSleep, warm } from './stt.mjs';
+import { Voice, loadModel } from './voice.mjs';
 spawn('/usr/bin/caffeinate', ['-s', '-w', String(process.pid)], { stdio: 'ignore' });   // stay awake while plugged in
 const PORT = +(process.env.PORT ?? 8791), root = new URL('..', import.meta.url).pathname;
 const auth = new Auth(root + 'state/auth.json'), clients = new Set(), log = [];
+const voice = new Voice(root + 'state/voice.json', await loadModel(root + 'models/voice.onnx'));
 let seq = 0;
 const emit = (type, data) => { const e = { n: ++seq, type, data }; if (type !== 'state') { log.push(e); if (log.length > 60) log.shift(); } for (const c of clients) c.write(`id: ${e.n}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
 const pending = new Pending({ timeoutMs: 30 * 60e3, onChange: (item) => { bridge.changed();
@@ -35,10 +37,14 @@ const handler = async (req, res) => {
       } else res.write(`event: history\ndata: ${JSON.stringify(log.filter((e) => e.type === 'speak' || e.type === 'heard').slice(-30))}\n\n`);
       return res.write(`event: state\ndata: ${JSON.stringify(bridge.state())}\n\n`); }
     if (req.method !== 'POST') return send(404, {});
-    if (path === '/api/hear') { const c = []; let n = 0; for await (const d of req) { if ((n += d.length) > 4e6) throw new Error('too long'); c.push(d); }
-      const t0 = Date.now(), text = await hear(Buffer.concat(c)), sleep = isSleep(text); console.log(`stt ${Date.now() - t0}ms for ${(n / 32000).toFixed(1)}s${text ? '' : ', no speech'}`); if (text && !sleep) bridge.say(text); return send(200, { text, sleep }); }
+    if (path === '/api/hear' || path === '/api/teach') { const c = []; let n = 0; for await (const d of req) { if ((n += d.length) > 4e6) throw new Error('too long'); c.push(d); }
+      const wav = Buffer.concat(c), opt = new URLSearchParams(req.url.split('?')[1]);
+      if (path === '/api/teach') { const span = await hasSpeech(wav); return send(200, span ? voice.teach(wav, span) : { ...voice.status(), error: 'I did not hear anything.' }); }
+      let unsure = false; const mine = (w, span) => { if (opt.get('me') === '1') { voice.learn(w, span); return true; } if (opt.get('quiet') !== '1' || !voice.status().taught) return true; const m = voice.match(w, span); unsure = m === null; return m; };
+      const t0 = Date.now(), text = await hear(wav, { mine }); if (text === null) { console.log(`not the owner, ${Date.now() - t0}ms`); return send(200, { text: '', other: true }); } const sleep = isSleep(text); console.log(`stt ${Date.now() - t0}ms for ${(n / 32000).toFixed(1)}s${text ? '' : ', no speech'}`); if (text && !sleep) bridge.say(text); return send(200, { text, sleep, unsure }); }
     const b = await body(req);
     if (path === '/api/warm') { const t0 = Date.now(); warm().then((did) => did && console.log(`warm ${Date.now() - t0}ms`)); return send(200, { ok: true }); }
+    if (path === '/api/voice') return send(200, b.do === 'start' ? voice.start() : b.do === 'forget' ? voice.forget() : voice.status());
     if (path === '/api/say') { const t = String(b.text ?? '').trim().slice(0, 4000); if (t) bridge.say(t); return send(200, { ok: !!t }); }
     if (path === '/api/decide') return send(200, { ok: pending.decide(b.id, b.allow) });
     if (path === '/api/answer') return send(200, pending.answer(b.id, b.answers));

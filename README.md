@@ -66,6 +66,8 @@ Copies and new tasks are called **voice tasks**. They use your own Claude Code s
 
 **In a crowded room,** turn on **Quiet mode** and whisper with the mic close to your mouth, such as a wired headset with a boom mic. It turns off the browser's noise suppression, which tends to remove whispers, and listens for much fainter speech. It isn't silent: someone right beside you may still hear you. Turn it off when the mic is far from your mouth, or it will pick up other people.
 
+Tap **Teach it my whisper** and whisper ten short sentences once, and quiet mode ignores other people. If it ignores you by mistake, tap **That was me** and it learns from that too. In a small test on studio recordings of four people, it accepted 98% of the owner's whispers, let none of the others' normal voices through, and let 14% of their whispers through. Expect worse in real noise.
+
 You can type instead of talking. Tap the button to interrupt while it's speaking.
 
 ## Approvals
@@ -124,6 +126,7 @@ Read this before you rely on it.
 - Work starts only from something you said or typed, never because a session's report suggested it.
 - The server listens only on localhost and your Tailscale address. Don't put it on the public internet.
 - The Mac stores only a hash of the phone's key. To unpair every phone, delete `state/auth.json`.
+- **The whisper check isn't a lock.** Someone else whispering may get through. It stores number patterns made from your whispers in `state/voice.json` on your Mac, not the recordings. **Forget my whisper** deletes them.
 - The text of what you say goes to Claude, like any other prompt.
 
 ## Limits
@@ -170,6 +173,7 @@ It's small, with no build step.
 | `public/index.html`, `public/ear.js` | The phone page: recording, speaking, sessions and approvals |
 | `src/server.mjs` | Web server, pairing and live updates |
 | `src/stt.mjs` | Runs Whisper |
+| `src/voice.mjs` | Tells your whisper from other people's voices |
 | `src/bridge.mjs` | The voice line, its tools and the voice tasks |
 | `src/live.mjs` | Passes messages to open sessions and finds their answers |
 | `src/gate.mjs` | Decides what needs a tap |
