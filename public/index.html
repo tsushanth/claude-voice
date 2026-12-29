@@ -18,6 +18,7 @@ form{display:flex;gap:8px;margin-top:8px}input{flex:1;min-width:0;font:17px syst
 <script type="module">import{Ear}from'/ear.js';
 const $=(i)=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const post=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(r.status===401)$('pair').hidden=false;return{status:r.status,...await r.json()}};
+const warm=()=>post('/api/warm',{}).catch(()=>{});setInterval(()=>on&&warm(),120e3); // keep the speech model loaded while listening
 let on=false,ear=null,queue=[],speaking=false,lock=null,busySend=false;
 const status=(t)=>$('live').textContent=t;
 function line(t,me){const p=el('div',(me?'You: ':'')+t,'card'+(me?' me':''));$('log').prepend(p);while($('log').children.length>40)$('log').lastChild.remove()}
@@ -31,7 +32,7 @@ async function onEar(k,w){if(k==='start')status('Hearing you…');if(k==='drop')
  const r=await fetch('/api/hear',{method:'POST',headers:{'content-type':'audio/wav'},body:w}).then(r=>r.json()).catch(()=>({error:1}));busySend=false;
  if(r.error)return speak('I could not hear that. Please say it again.');if(r.sleep)return setOn(false);if(r.text)status('Thinking…');else listen()}
 async function heard(t){status('Thinking…');const r=await post('/api/say',{text:t}).catch(()=>({}));if(!r.ok)speak('I could not reach the Mac.')}
-async function setOn(v){if(v&&!ear){const e=new Ear(onEar);try{await e.start();ear=e}catch(x){status('Microphone is blocked for this page.');return}}on=v;$('mic').className=v?'on':'';$('mic').textContent=v?'Listening. Tap to stop':'Start talking';
+async function setOn(v){if(v)warm();if(v&&!ear){const e=new Ear(onEar);try{await e.start();ear=e}catch(x){status('Microphone is blocked for this page.');return}}on=v;$('mic').className=v?'on':'';$('mic').textContent=v?'Listening. Tap to stop':'Start talking';
  if(v){try{lock=await navigator.wakeLock.request('screen')}catch{}listen()}else{ear?.stop();ear=null;queue=[];speechSynthesis.cancel();speaking=false;lock?.release?.();lock=null;status('Paused.')}}
 $('mic').onclick=()=>{if(on&&speaking){queue=[];speechSynthesis.cancel();return}setOn(!on)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&on)setOn(false)}); // never listen from the background
