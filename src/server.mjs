@@ -5,7 +5,7 @@ import { homedir, networkInterfaces } from 'node:os';
 import { Auth } from './auth.mjs';
 import { Pending } from './pending.mjs';
 import { Bridge } from './bridge.mjs';
-import { startStt, transcribe, isSleep, warm } from './stt.mjs';
+import { startStt, hear, isSleep, warm } from './stt.mjs';
 spawn('/usr/bin/caffeinate', ['-s', '-w', String(process.pid)], { stdio: 'ignore' });   // stay awake while plugged in
 const PORT = +(process.env.PORT ?? 8791), root = new URL('..', import.meta.url).pathname;
 const auth = new Auth(root + 'state/auth.json'), clients = new Set(), log = [];
@@ -36,7 +36,7 @@ const handler = async (req, res) => {
       return res.write(`event: state\ndata: ${JSON.stringify(bridge.state())}\n\n`); }
     if (req.method !== 'POST') return send(404, {});
     if (path === '/api/hear') { const c = []; let n = 0; for await (const d of req) { if ((n += d.length) > 4e6) throw new Error('too long'); c.push(d); }
-      const t0 = Date.now(), text = await transcribe(Buffer.concat(c)), sleep = isSleep(text); console.log(`stt ${Date.now() - t0}ms for ${(n / 32000).toFixed(1)}s`); if (text && !sleep) bridge.say(text); return send(200, { text, sleep }); }
+      const t0 = Date.now(), text = await hear(Buffer.concat(c)), sleep = isSleep(text); console.log(`stt ${Date.now() - t0}ms for ${(n / 32000).toFixed(1)}s${text ? '' : ', no speech'}`); if (text && !sleep) bridge.say(text); return send(200, { text, sleep }); }
     const b = await body(req);
     if (path === '/api/warm') { const t0 = Date.now(); warm().then((did) => did && console.log(`warm ${Date.now() - t0}ms`)); return send(200, { ok: true }); }
     if (path === '/api/say') { const t = String(b.text ?? '').trim().slice(0, 4000); if (t) bridge.say(t); return send(200, { ok: !!t }); }
