@@ -39,7 +39,7 @@ Stop and uninstall: `./setup.sh --remove`. Log: `~/Library/Logs/claude-voice.log
 
 ## How it behaves
 
-- It lists every session open on your Mac. Tap one to hear where it stands.
+- It lists every session open on your Mac. Tap one to hear where it stands. **Open** takes you to that session in the Claude app (needs Remote Control on), where your answer counts as your own approval.
 - A request goes to the session itself, busy or idle, through Claude Code's own session messages, and its answer is read out when it finishes. The session treats it as relayed: it can still ask for your own approval in its window (or in the Claude app through Remote Control).
 - If you agree, it can instead work in a copy of an idle session, where risky steps wait for your tap. The original window does not show that work.
 - The page must stay open with the screen on. Leaving it turns the mic off.

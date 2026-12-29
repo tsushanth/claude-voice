@@ -2,7 +2,7 @@
 import { homedir } from 'node:os';
 export const relayText = (ref, instruction, heard) => `Voice request ${ref} from the owner, relayed by their voice page: ${instruction}
 Words as heard (speech to text, may be wrong): "${heard}"
-This is a relayed message, so handle approvals as you would for any message from another session: if it needs the owner's own approval, say so instead of acting.
+This is a relayed message, so handle approvals as you would for any message from another session. If one step needs the owner's own approval, finish everything that does not depend on it first, then ask for all such approvals together in one short yes-or-no question. The owner can answer you directly from their phone through Remote Control.
 End your turn with a short plain summary: what you did, what you did not do, what you need from the owner. The voice page reads that final message aloud, so do not reply with SendMessage.`;
 // A small model presses the button; the hook fixes the recipient and the words, so it cannot change either.
 export async function relay({ queryFn, env, to, message, timeoutMs = 45e3 }) {
