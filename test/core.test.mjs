@@ -18,6 +18,8 @@ test('a click is dropped, silence never starts', () => { assert.deepEqual(run(ne
 test('quiet mode hears a whisper the normal setting misses, ends its turn, and ignores steady noise', () => { const w = [[0.001, 900], [0.005, 900], [0.001, 1000], [0.005, 900], [0.001, 1700]];
   assert.deepEqual(run(new Vad(), w), []); assert.deepEqual(run(new Vad({ quiet: true }), w), ['start', 'end']); assert.deepEqual(run(new Vad({ quiet: true }), [[0.02, 9000]]), []);
   assert.deepEqual(run(new Vad({ quiet: true }), [[0.001, 900], [0.005, 900], [0.01, 5000]]), ['start', 'end']); });
+test('quiet mode ends the turn when people keep talking nearby', () => { const talk = Array.from({ length: 60 }, (_, i) => [[0.0008, 0.004, 0.006, 0.002][i % 4], 86]);
+  assert.deepEqual(run(new Vad({ quiet: true }), [[0.0008, 900], [0.02, 1200], ...talk]).slice(0, 2), ['start', 'end']); });
 test('a faint turn is brought up to a normal level, a loud one is left alone', () => { const p = (b) => Math.max(...b.flatMap((x) => [...x]).map(Math.abs)); assert.ok(Math.abs(p(boost([new Float32Array([0.01, -0.02])])) - 0.5) < 1e-6); assert.equal(p(boost([new Float32Array([0.0001])])).toFixed(3), '0.006'); assert.ok(Math.abs(p(boost([new Float32Array([0.8])])) - 0.8) < 1e-6); });
 test('wav is 16 kHz mono', () => { const b = wav([new Float32Array(48000)], 48000); assert.equal(b.byteLength, 44 + 32000); });
 test('whisper silence phrases are ignored', () => { assert.equal(clean(' [BLANK_AUDIO]'), ''); assert.equal(clean('Thank you.'), ''); assert.equal(clean(' Check  it. '), 'Check it.'); });

@@ -4,7 +4,9 @@ export class Vad { // fed ~43 ms blocks of loudness; pure, so it can be tested
   constructor({ quiet = false } = {}) { this.recent = quiet ? [] : null; this.floor = 0.004; this.voice = 0; this.quiet = 0; this.total = 0; this.active = false; }
   // Quiet mode hears whispers: a much lower bar, set by the quietest moment of the last 2 s, so steady room noise raises the bar instead of holding the turn open.
   loud(rms, ms) { if (!this.recent) { const l = rms > Math.max(0.007, this.floor * 2.8); if (!l) this.floor += (rms - this.floor) * 0.05; return l; }
-    this.recent.push(rms); while (this.recent.length * ms > 2000) this.recent.shift(); return rms > Math.max(0.0012, Math.min(...this.recent) * 2.5); }
+    this.recent.push(rms); while (this.recent.length * ms > 2000) this.recent.shift(); const bar = Math.max(0.0012, Math.min(...this.recent) * 2.5); if (!this.active) { this.top = []; return rms > bar; }
+    // Once a turn is open, only sound near the whisper's own loudness keeps it open; otherwise uneven noise or people talking would hold it open.
+    this.top.push(rms); while (this.top.length * ms > 8000) this.top.shift(); return rms > Math.max(bar, 0.4 * [...this.top].sort((a, b) => b - a)[Math.min(this.top.length - 1, 5)]); }
   feed(rms, ms) { const loud = this.loud(rms, ms);
     if (!this.active) { this.voice = loud ? this.voice + ms : Math.max(0, this.voice - ms); if (this.voice >= 90) { this.active = true; this.quiet = 0; this.total = 0; return 'start'; } return null; }
     this.total += ms; if (loud) { this.voice += ms; this.quiet = 0; } else this.quiet += ms;
