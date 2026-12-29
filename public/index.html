@@ -45,11 +45,11 @@ function showMine(note){const c=$('mine');c.replaceChildren();c.hidden=!quiet||!
  else if(mine.taught){c.append(el('b','Only your whisper is accepted'),el('p','People talking nearby are ignored. Someone else whispering may still get through.','me'));b('Teach again',teach);b('Forget my whisper',async()=>{const r=await post('/api/voice',{do:'forget'}).catch(()=>null);if(r?.status===200){mine=r;status('Forgotten. Quiet mode now listens to anyone nearby.')}else status('I could not reach the Mac.');showMine()})}
  else{c.append(el('b','Quiet mode listens to anyone nearby'),el('p',`Whisper ${mine.need} short sentences once, and it will ignore other people. The recordings are not kept.`,'me'));b('Teach it my whisper',teach,'go')}
  c.append(row)}
-function endTeach(t){tutor?.stop();tutor=null;showMine();if(t)status(t)}
+function endTeach(t){tutor?.stop();tutor=null;lock?.release?.();lock=null;showMine();if(t)status(t)}
 async function teach(){if(tutor)return;if(on)await setOn(false);const e=new Ear(async(k,w)=>{if(tutor!==e)return;if(k==='start')status('Hearing you…');if(k==='drop')status('Too short. Whisper the whole sentence.');if(k!=='end')return;status('Checking…');
   const r=await fetch('/api/teach',{method:'POST',headers:{'content-type':'audio/wav'},body:w}).then(r=>r.json()).catch(()=>({error:'I could not reach the Mac.'}));if(tutor!==e)return;if('need'in r)mine=r;
   if(mine.taught&&!mine.count&&!r.error)return endTeach('Done. Quiet mode now accepts only your whisper.');showMine(r.error&&r.error+' Whisper this one.');status(r.error||'Got it. Next one.');e.listen()},true);
- tutor=e;const r=await post('/api/voice',{do:'start'}).catch(()=>null);if(tutor!==e)return;if(r?.status!==200)return endTeach('I could not reach the Mac.');mine=r;try{await e.start()}catch{return endTeach('Microphone is blocked for this page.')}if(tutor!==e){e.stop();return}showMine();scrollTo(0,0);status('Listening for your whisper.');e.listen()}
+ tutor=e;const r=await post('/api/voice',{do:'start'}).catch(()=>null);if(tutor!==e)return;if(r?.status!==200)return endTeach('I could not reach the Mac.');mine=r;try{await e.start()}catch{return endTeach('Microphone is blocked for this page.')}if(tutor!==e){e.stop();return}try{lock=await navigator.wakeLock.request('screen')}catch{}if(tutor!==e){lock?.release?.();lock=null;return}showMine();scrollTo(0,0);status('Listening for your whisper.');e.listen()}
 $('me').onclick=async()=>{const w=held;again();if(!w)return;stopRec();await send(w,true)};
 function stopRec(){ear?.hush()}
 function listen(){if(!on||!ear||speaking||queue.length||busySend)return;ear.listen();status(hearing())}
