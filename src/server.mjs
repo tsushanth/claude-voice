@@ -15,7 +15,7 @@ const pending = new Pending({ timeoutMs: 30 * 60e3, onChange: (item) => { bridge
   if (item?.kind === 'approval') emit('speak', { text: `${item.label} wants to ${item.why}. Check the screen and tap to approve.` });
   if (item?.kind === 'question') bridge.event(`Task "${item.label}" asks the owner (question id ${item.id}): ${JSON.stringify(item.questions)}`); } });
 const bridge = new Bridge({ pending, emit, bin: process.env.CLAUDE_BIN ?? homedir() + '/.local/bin/claude', model: process.env.VOICE_MODEL ?? 'claude-haiku-5-5' });
-bridge.start(); if (!process.env.NO_STT) startStt(root); setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20e3);
+bridge.start(); setInterval(() => { if (clients.size || bridge.watches.size) bridge.poll(); }, 8e3); if (!process.env.NO_STT) startStt(root); setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20e3);
 const body = (req) => new Promise((ok, no) => { let s = ''; req.on('data', (d) => { s += d; if (s.length > 2e4) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
 const cookie = (req) => /(?:^|;\s*)cv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
 const handler = async (req, res) => {
@@ -30,7 +30,7 @@ const handler = async (req, res) => {
       if (path === '/api/pair') { const s = auth.pair((await body(req)).code ?? ''); return s ? send(200, { ok: true }, { 'set-cookie': `cv=${s}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` }) : send(403, { error: 'wrong or expired code' }); }
     }
     if (!auth.check(cookie(req))) return send(401, { error: 'pair first' });
-    if (path === '/api/events') { if (req.method === 'HEAD') return send(200, {}); res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); clients.add(res); warm(); req.on('close', () => clients.delete(res));
+    if (path === '/api/events') { if (req.method === 'HEAD') return send(200, {}); res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); clients.add(res); warm(); bridge.poll(); req.on('close', () => clients.delete(res));
       const last = +(req.headers['last-event-id'] ?? 0); if (last) { for (const e of log) if (e.n > last) res.write(`id: ${e.n}\nevent: ${e.type}\ndata: ${JSON.stringify(e.data)}\n\n`);
       } else res.write(`event: history\ndata: ${JSON.stringify(log.filter((e) => e.type === 'speak' || e.type === 'heard').slice(-30))}\n\n`);
       return res.write(`event: state\ndata: ${JSON.stringify(bridge.state())}\n\n`); }
