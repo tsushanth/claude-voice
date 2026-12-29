@@ -39,7 +39,9 @@ Stop and uninstall: `./setup.sh --remove`. Log: `~/Library/Logs/claude-voice.log
 
 ## How it behaves
 
-- An idle session is copied with its context. The original window does not show the new work. Busy sessions are left alone.
+- It lists every session open on your Mac. Tap one to hear where it stands.
+- A request goes to the session itself, busy or idle, through Claude Code's own session messages, and its answer is read out when it finishes. The session treats it as relayed: it can still ask for your own approval in its window (or in the Claude app through Remote Control).
+- If you agree, it can instead work in a copy of an idle session, where risky steps wait for your tap. The original window does not show that work.
 - The page must stay open with the screen on. Leaving it turns the mic off.
 - Restarting the service ends running voice tasks.
 - "What's waiting on me?" lists live sessions. If you keep per-session to-do ledgers in `~/.claude/threads/<session id>.json`, it reads those too (see `src/ledger.mjs`).
