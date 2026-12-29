@@ -64,6 +64,8 @@ Copies and new tasks are called **voice tasks**. They use your own Claude Code s
 - "Stop that task."
 - "Go to sleep." (turns the mic off)
 
+**In a crowded room,** turn on **Quiet mode** and whisper with the mic close to your mouth, such as a wired headset with a boom mic. It turns off the browser's noise suppression, which tends to remove whispers, and listens for much fainter speech. It isn't silent: someone right beside you may still hear you. Turn it off when the mic is far from your mouth, or it will pick up other people.
+
 You can type instead of talking. Tap the button to interrupt while it's speaking.
 
 ## Approvals
