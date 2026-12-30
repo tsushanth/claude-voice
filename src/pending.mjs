@@ -6,7 +6,7 @@ export class Pending {
     const id = randomUUID();
     return new Promise((resolve) => {
       const done = (v) => { if (!this.items.delete(id)) return; clearTimeout(t); this.onChange(); resolve(v); };
-      const t = setTimeout(() => done({ allow: false, reason: 'timeout' }), this.timeoutMs);
+      const t = setTimeout(() => done({ allow: false, reason: 'timeout' }), data.ttl ?? this.timeoutMs);
       this.items.set(id, { id, kind, at: Date.now(), ...data, done });
       signal?.addEventListener('abort', () => done({ allow: false, reason: 'aborted' }), { once: true });
       if (signal?.aborted) return done({ allow: false, reason: 'aborted' });

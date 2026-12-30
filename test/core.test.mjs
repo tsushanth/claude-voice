@@ -72,3 +72,12 @@ test('voice check: ten whispers teach it, others are refused, only patterns are 
 test('the voice check hears only the spoken part, and a stranger is not written down', async () => { assert.equal(samples(Buffer.alloc(44 + 96000), { from: 1, to: 2 }).length, 20800);
   let n = 0; assert.equal(await hear(Buffer.alloc(9), { speech: async () => ({ from: 0, to: 1 }), mine: () => false, write: async () => (n++, 'x') }), null); assert.equal(n, 0);
   assert.equal(await hear(Buffer.alloc(9), { speech: async () => true, mine: () => null, write: async () => 'Hi there.' }), 'Hi there.'); });
+
+import { install } from '../src/ask.mjs';
+test('turning dialogs on and off leaves other hooks alone', () => { const other = { hooks: [{ type: 'command', command: 'say hi' }] }, old = { model: 'x', hooks: { PermissionRequest: [other], Stop: [other] } }, on = install(install(old, true, '"node" "/a/src/ask.mjs"'), true, '"node" "/a/src/ask.mjs"');
+  assert.equal(on.hooks.PermissionRequest.length, 2); assert.deepEqual(install(on, false), old); assert.deepEqual(install(install({}, true, '/a/src/ask.mjs'), false), {}); });
+test('a dialog from an open session: tap decides, voice cannot, and no answer leaves it to the session', async () => { const p = new Pending({ timeoutMs: 5 }), b = new Bridge({ pending: p, emit() {}, live: async () => [{ sessionId: 's1', name: 'Billing' }] }), ask = async (x, signal) => { const r = b.dialog({ session_id: 's1', tool_input: {}, ...x }, signal); await new Promise((ok) => setTimeout(ok, 20)); return [r, p.list()[0]]; };
+  let [r, i] = await ask({ tool_name: 'Bash', tool_input: { command: 'x'.repeat(9000) } }); assert.equal(i.label, 'Billing'); assert.match(i.detail, /1000 more characters/); p.decide(i.id, true); assert.equal((await r).hookSpecificOutput.decision.behavior, 'allow');
+  [r, i] = await ask({ tool_name: 'Write' }); p.decide(i.id, false); assert.equal((await r).hookSpecificOutput.decision.behavior, 'deny');
+  [r, i] = await ask({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Q?', options: [] }] } }); const t = b.tools().find((x) => x.name === 'answer_question'); b.current = 'owner'; assert.match((await t.handler({ id: i.id, answers: { 'Q?': 'Red' } })).content[0].text, /tap/); p.answer(i.id, { 'Q?': 'Red' }); assert.deepEqual((await r).hookSpecificOutput.decision.updatedInput.answers, { 'Q?': 'Red' });
+  const gone = new AbortController(); [r, i] = await ask({ tool_name: 'Bash' }, gone.signal); gone.abort(); assert.equal(await r, null); assert.equal(p.list().length, 0); });

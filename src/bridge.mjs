@@ -1,7 +1,7 @@
 import { query, tool, createSdkMcpServer, getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { homedir } from 'node:os';
-import { classify, detail } from './gate.mjs';
+import { classify, detail, wants } from './gate.mjs';
 import { randomBytes } from 'node:crypto';
 import { liveSessions, threads } from './ledger.mjs';
 import { relay, relayText, replyAfter } from './live.mjs';
@@ -34,7 +34,7 @@ Never invent a status: look it up.
 Use whats_waiting for "what's going on / waiting on me". Offer the most urgent one or two items, then ask which to take.
 session_recent only shows the past. If the owner wants a fresh check or anything done in an open session, use message_session, busy or not: it reaches the real session, and you will get an [event] with its answer. Never tell them you cannot check something a session could check.
 Delivered is not done: say it was passed on, and that you will read the answer out. A busy session answers when it gets to it.
-A session treats your message as relayed, so it may say it needs the owner's own approval. Then say in a few words what needs approving, and that they can tap Open next to that session on this page and answer there. If it has no Open button, offer copy_session, which works in a separate copy where risky steps wait for a tap.
+A session treats your message as relayed, so it may say it needs the owner's own approval. Then say in a few words what needs approving, and that they can tap Open next to that session and type the answer there. A dialog that is open in a session shows as a card at the top of this page; only a tap answers it. If it has no Open button, offer copy_session, which works in a separate copy where risky steps wait for a tap.
 Use continue_task for a voice task (w1, w2), start_task for something new. Pass the owner's request faithfully; add no extra scope.
 If what you heard does not sound addressed to you, such as people talking nearby, call no tool and only ask: was that for me?
 When a question from a worker is open, read it out with its choices, then call answer_question with the owner's choice. Risky actions need a tap on the phone page the owner is using now, never on the computer; you cannot approve them, only say one is waiting. If one was declined, say it was not done and leave it there.
@@ -59,7 +59,7 @@ export class Bridge {
   spawn({ title, text, cwd = homedir(), resume }) {
     if ([...this.workers.values()].filter((w) => w.status === 'busy').length >= MAX_WORKERS) throw new Error(`${MAX_WORKERS} tasks are already running`);
     const id = `w${++this.n}`, inbox = new Inbox(), w = { id, title, status: 'busy', inbox, last: '', from: resume };
-    w.q = this.queryFn({ prompt: inbox, options: { cwd, resume, forkSession: resume ? true : undefined, env: planEnv(), permissionMode: 'acceptEdits',
+    w.q = this.queryFn({ prompt: inbox, options: { cwd, resume, forkSession: resume ? true : undefined, env: { ...planEnv(), CLAUDE_VOICE_TASK: '1' }, permissionMode: 'acceptEdits',
       settingSources: ['user', 'project', 'local'], systemPrompt: { type: 'preset', preset: 'claude_code', append: 'The owner is away and driving this session by voice. Do only what the latest message asks; do not pick up other open threads. If the request is unclear or has a real choice, use AskUserQuestion before acting: at most two questions, short options, readable aloud. End every turn with a plain spoken summary: what you did, what you did not do or could not verify, and what you need from the owner.' },
       hooks: { PreToolUse: [{ hooks: [this.hook(title)], timeout: WAIT_MS / 1000 + 120 }] }, canUseTool: (n, i, o) => this.canUse(title, n, i, o) } });
     this.workers.set(id, w); inbox.push(text); this.pump(w); this.changed(); return w;
@@ -73,6 +73,15 @@ export class Bridge {
     this.changed();
   }
   // ---- sessions already open on this Mac ----
+  // A dialog that is open in one of them (see ask.mjs). Only a tap answers it. No answer here says nothing, so the session's own dialog stays open.
+  async dialog({ session_id: session, tool_name: tool, tool_input: input = {}, cwd = '' }, signal) {
+    if (tool === 'ExitPlanMode') return null;   // a plan needs its own window
+    const find = (l) => l.find((x) => (x.id ?? x.sessionId) === session)?.name, label = find(this.sessions) ?? find(await this.live(this.bin)) ?? (cwd.split('/').pop() || 'A session');
+    const asks = tool === 'AskUserQuestion', full = asks ? '' : detail(tool, input), cut = full.length > 8000 ? `${full.slice(0, 8000)}\n\n[${full.length - 8000} more characters are not shown here. Read the rest in the session.]` : full;
+    const r = await this.pending.add(asks ? 'question' : 'approval', { label, session, tapOnly: true, ttl: 12 * 3600e3, ...(asks ? { questions: input.questions } : { why: wants(tool, input), tool, detail: cut }) }, signal);
+    if (!r.allow && r.reason !== 'declined') return null;
+    return { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: r.allow ? { behavior: 'allow', ...(asks ? { updatedInput: { ...input, answers: r.answers } } : {}) } : { behavior: 'deny', message: 'The owner declined this on their phone. Do not try another way to do the same thing.' } } };
+  }
   async poll(now = Date.now()) {
     if (this.polling) return; this.polling = true;
     try { const s = await this.live(this.bin); if (!s.length && this.sessions.length && !this.blip) { this.blip = true; return; } this.blip = false;   // one failed listing is not "all closed"
@@ -118,7 +127,7 @@ export class Bridge {
         if (s.status !== 'idle') return 'That session is busy, so it was not copied. Use message_session instead.';
         this.spawn({ title: title || s.name, text: said(instruction), cwd: s.cwd, resume: id }); return 'Started.'; })),
       tool('start_task', 'Start a new Claude Code task.', { title: z.string(), instruction: z.string(), folder: z.string().optional().describe('absolute path, if the owner named a project') }, spoken(async ({ title, instruction, folder }) => { this.spawn({ title, text: said(instruction), cwd: folder }); return 'Started.'; })),
-      tool('answer_question', "Submit the owner's answers to an open question. Keys are the exact question texts.", { id: z.string(), answers: z.record(z.string(), z.string()) }, spoken(async ({ id, answers }) => this.pending.answer(id, answers))),
+      tool('answer_question', "Submit the owner's answers to an open question. Keys are the exact question texts.", { id: z.string(), answers: z.record(z.string(), z.string()) }, spoken(async ({ id, answers }) => this.pending.items.get(id)?.tapOnly ? 'This one needs a tap on the page.' : this.pending.answer(id, answers))),
       tool('stop_task', 'Interrupt a running voice task.', { id: z.string() }, spoken(async ({ id }) => { const w = this.workers.get(id); if (!w) return 'No such task.'; await w.q.interrupt(); return 'Stopped.'; })),
     ];
   }
