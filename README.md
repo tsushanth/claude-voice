@@ -64,9 +64,11 @@ Copies and new tasks are called **voice tasks**. They use your own Claude Code s
 - "Stop that task."
 - "Go to sleep." (turns the mic off)
 
+**Hold the big button to talk,** and let go to send. The mic is on only while you hold it, so background noise can't start a recording or keep one open. Wait for the buzz before you speak. A quick tap keeps listening hands-free instead, until you tap again.
+
 **In a crowded room,** turn on **Quiet mode** and whisper with the mic close to your mouth, such as a wired headset with a boom mic. It turns off the browser's noise suppression, which tends to remove whispers, and listens for much fainter speech. It isn't silent: someone right beside you may still hear you. Turn it off when the mic is far from your mouth, or it will pick up other people.
 
-Tap **Teach it my whisper** and whisper ten short sentences once, and quiet mode ignores other people. If it ignores you by mistake, tap **That was me** and it learns from that too. In a small test on studio recordings of four people, it accepted 98% of the owner's whispers, let none of the others' normal voices through, and let 14% of their whispers through. Expect worse in real noise.
+Tap **Teach it my whisper** and whisper ten short sentences once, and hands-free quiet mode ignores other people. Holding the button skips this check. If it ignores you by mistake, tap **That was me** and it learns from that too. In a small test on studio recordings of four people, it accepted 98% of the owner's whispers, let none of the others' normal voices through, and let 14% of their whispers through. Expect worse in real noise.
 
 You can type instead of talking. Tap the button to interrupt while it's speaking.
 
@@ -115,7 +117,7 @@ This downloads the speech model (574 MB), installs a service that starts when yo
 
 1. Allow the microphone for that address. Browsers block it on plain `http` pages, so open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add the address that setup printed, enable the flag and relaunch. Tailscale already encrypts the traffic.
 2. Open the address and enter the code.
-3. Tap **Start talking**.
+3. Hold **Hold to talk** and speak, or tap it to keep listening.
 
 Tailscale Serve can give you real HTTPS instead of the flag, but it puts your machine's name in a public certificate log and needs your own proxy setup.
 
