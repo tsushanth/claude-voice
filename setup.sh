@@ -18,7 +18,7 @@ cat > "$PLIST" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>Label</key><string>$LABEL</string>
 <key>ProgramArguments</key><array><string>$(command -v node)</string><string>$DIR/src/server.mjs</string></array>
-<key>WorkingDirectory</key><string>$HOME</string><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>
+<key>WorkingDirectory</key><string>$HOME</string><key>ProcessType</key><string>Interactive</string><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>
 <key>EnvironmentVariables</key><dict><key>PATH</key><string>$PATH</string><key>CLAUDE_BIN</key><string>$(command -v claude)</string>${CLAUDE_CONFIG_DIR:+<key>CLAUDE_CONFIG_DIR</key><string>$CLAUDE_CONFIG_DIR</string>}</dict>
 <key>StandardOutPath</key><string>$LOG</string><key>StandardErrorPath</key><string>$LOG</string></dict></plist>
 P
