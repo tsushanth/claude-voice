@@ -86,3 +86,11 @@ test('a dialog answered on the Mac is noticed, an older identical call is not', 
 import { Ear } from '../public/ear.js';
 test('hold to talk: loudness decides nothing, too short sends nothing', () => { const e = new Ear(() => {}); e.ctx = { sampleRate: 16000 }; e.hold(); assert.equal(e.take(), null); e.hold(); e.held = 1000; e.buf = [new Float32Array(16000)]; assert.equal(e.take().byteLength, 44 + 32000); assert.equal(e.open || e.holding, false); });
 test('sessions and settings follow CLAUDE_CONFIG_DIR', async () => { const { configDir } = await import('../src/ledger.mjs'), old = process.env.CLAUDE_CONFIG_DIR; try { process.env.CLAUDE_CONFIG_DIR = '/x/b'; assert.equal(configDir(), '/x/b'); delete process.env.CLAUDE_CONFIG_DIR; assert.match(configDir(), /\/\.claude$/); } finally { if (old) process.env.CLAUDE_CONFIG_DIR = old; } });
+test('an owner command runs exactly as configured, only from a spoken turn, once at a time', async () => {
+  const heard = [], cmds = { hello: { run: [process.execPath, '-e', 'console.log("hi " + process.argv.length)'], about: 'says hi' }, bad: { run: [process.execPath, '-e', 'console.error("broke"); process.exit(3)'], about: '' } };
+  const b = new Bridge({ pending: new Pending({ timeoutMs: 10 }), emit() {}, live: async () => [], cmds }); b.event = (t) => heard.push(t);
+  const t = b.tools().find((x) => x.name === 'run_command'), call = async (name) => (await t.handler({ name })).content[0].text; assert.match(t.description, /"hello": says hi/);
+  b.current = 'event'; assert.match(await call('hello'), /Refused/); b.current = 'owner'; assert.match(await call('hello'), /Started/); assert.match(await call('hello'), /already running/); await call('bad');
+  while (heard.length < 2) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(heard.some((x) => /"hello" finished.*hi 1/s.test(x))); assert.ok(heard.some((x) => /"bad" failed.*broke/s.test(x))); assert.equal(b.command('constructor'), 'No such command.');
+  assert.ok(!new Bridge({ pending: new Pending({ timeoutMs: 10 }), emit() {}, live: async () => [], cmds: {} }).tools().some((x) => x.name === 'run_command')); });
