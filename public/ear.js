@@ -22,11 +22,14 @@ export class Ear {
   async start() { const clean = !this.quiet; // noise suppression treats a whisper as noise and removes it
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean, channelCount: 1 } }); this.ctx = new AudioContext(); await this.ctx.resume();
     const src = this.ctx.createMediaStreamSource(this.stream), p = (this.node = this.ctx.createScriptProcessor(2048, 1, 1)); this.reset();
-    p.onaudioprocess = (e) => { if (!this.open) return; const b = new Float32Array(e.inputBuffer.getChannelData(0)); let q = 0; for (const x of b) q += x * x; this.buf.push(b); const r = this.vad.feed(Math.sqrt(q / b.length), (b.length / this.ctx.sampleRate) * 1000);
+    p.onaudioprocess = (e) => { if (!this.open) return; const b = new Float32Array(e.inputBuffer.getChannelData(0)); if (this.holding) { if ((this.held += (b.length / this.ctx.sampleRate) * 1000) < MAX_MS) this.buf.push(b); return; } let q = 0; for (const x of b) q += x * x; this.buf.push(b); const r = this.vad.feed(Math.sqrt(q / b.length), (b.length / this.ctx.sampleRate) * 1000);
       if (!this.vad.active && !r) { while (this.buf.length > 12) this.buf.shift(); } if (r === 'start') this.on('start'); if (r === 'drop') { this.reset(); this.on('drop'); } if (r === 'end') { const w = wav(this.quiet ? boost(this.buf) : this.buf, this.ctx.sampleRate); this.reset(); this.open = false; this.on('end', w); } };
     src.connect(p); p.connect(this.ctx.destination); }
   reset() { this.buf = []; this.vad = new Vad({ quiet: this.quiet }); }
   listen() { if (!this.open) { this.reset(); this.open = true; } }
+  // hold to talk: the owner's finger marks the start and the end, so loudness decides nothing
+  hold() { this.reset(); this.held = 0; this.holding = this.open = true; }
+  take() { const w = this.held >= MIN_VOICE_MS ? wav(this.quiet ? boost(this.buf) : this.buf, this.ctx.sampleRate) : null; this.holding = false; this.hush(); return w; }
   hush() { this.open = false; this.reset(); }
   stop() { this.hush(); this.stream?.getTracks().forEach((t) => t.stop()); this.ctx?.close(); this.ctx = null; }
 }

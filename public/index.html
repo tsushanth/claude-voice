@@ -8,7 +8,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px;max-height:40vh;ov
 button{font:600 17px system-ui;border:0;border-radius:12px;padding:14px;color:#0c0e10;background:var(--dim);min-height:52px}
 .row{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.row button{flex:1}.go{background:var(--go)}.no{background:var(--no)}
 .me{color:var(--dim)}footer{position:fixed;inset:auto 0 0;background:var(--bg);padding:12px 16px 22px;border-top:1px solid #2c333a}
-#mic{width:100%;min-height:76px;font-size:21px;background:var(--go)}#mic.on{background:var(--hot)}#live{min-height:26px;color:var(--dim);flex:1}.top{display:flex;gap:12px;align-items:center;margin-bottom:8px}#quiet,#me{min-height:44px;padding:0 14px;font-size:15px;background:var(--card);color:var(--fg);white-space:nowrap}#me{background:var(--hot);color:#0c0e10}#quiet[aria-pressed=true]{background:var(--go);color:#0c0e10}
+#mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:100%;min-height:76px;font-size:21px;background:var(--go)}#mic.on{background:var(--hot)}#live{min-height:26px;color:var(--dim);flex:1}.top{display:flex;gap:12px;align-items:center;margin-bottom:8px}#quiet,#me{min-height:44px;padding:0 14px;font-size:15px;background:var(--card);color:var(--fg);white-space:nowrap}#me{background:var(--hot);color:#0c0e10}#quiet[aria-pressed=true]{background:var(--go);color:#0c0e10}
 .s{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--card);color:var(--fg);font-weight:500;font-size:15px;margin:6px 0;min-height:48px;padding:12px 14px}.sr{display:flex;gap:8px;align-items:stretch;margin:6px 0}.sr .s{margin:0;flex:1;min-width:0}.op{display:flex;align-items:center;padding:0 16px;border-radius:12px;background:var(--dim);color:#0c0e10;font-weight:600;font-size:15px;text-decoration:none}button.op{background:var(--hot)}
 .s span:last-child{color:var(--dim);white-space:nowrap}.s.w span:last-child{color:var(--hot)}
 @media(max-height:520px){#mic{min-height:48px}footer{padding:6px 16px 8px}#tf{display:none}main{padding-bottom:110px}}
@@ -16,19 +16,20 @@ form{display:flex;gap:8px;margin-top:8px}input{flex:1;min-width:0;font:17px syst
 </style>
 <main><section id="mine" class="card" hidden></section><section id="pair" hidden><h2>Pair this phone</h2><form id="pf"><input id="code" aria-label="Pairing code" placeholder="Code from the Mac" autocapitalize="off" autocomplete="off"><button class="go">Pair</button></form><p id="perr"></p></section>
 <section id="need"></section><h2 id="sh">Sessions on your Mac</h2><section id="sess"></section><h2>Tasks</h2><section id="tasks"></section><h2>Conversation</h2><section id="log"></section></main>
-<footer><div class="top"><div id="live" role="status">Tap to start. Say "go to sleep" to stop listening.</div><button id="me" class="go" hidden>That was me</button><button id="quiet" aria-pressed="false">Quiet mode</button></div><button id="mic">Start talking</button>
+<footer><div class="top"><div id="live" role="status">Hold to talk, or tap to keep listening.</div><button id="me" class="go" hidden>That was me</button><button id="quiet" aria-pressed="false">Quiet mode</button></div><button id="mic">Hold to talk</button>
 <form id="tf"><input id="txt" aria-label="Type instead" placeholder="Or type here" autocomplete="off"><button>Send</button></form></footer>
 <script type="module">import{Ear}from'/ear.js';
 const $=(i)=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const post=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(r.status===401)$('pair').hidden=false;return{status:r.status,...await r.json()}};
 const warm=()=>post('/api/warm',{}).catch(()=>{});setInterval(()=>on&&warm(),120e3); // keep the speech model loaded while listening
-let on=false,ear=null,queue=[],speaking=false,lock=null,busySend=false;
+let on=false,ear=null,queue=[],speaking=false,lock=null,busySend=false,talk=false,hold=null; // talk: replies are spoken because the owner used hold to talk
+const IDLE='Hold to talk, or tap to keep listening.';
 const status=(t)=>$('live').textContent=t;
 function line(t,me){const p=el('div',(me?'You: ':'')+t,'card'+(me?' me':''));$('log').prepend(p);while($('log').children.length>40)$('log').lastChild.remove()}
 // speech out: the mic is off while speaking so it never hears itself
-function speak(t){line(t);if(!on)return;queue.push(t);stopRec();pump()}
-function pump(){if(speaking||!queue.length)return;speaking=true;const u=new SpeechSynthesisUtterance(queue.shift());u.lang='en-US';u.rate=1.08;let ended=false;
- const end=()=>{if(ended)return;ended=true;clearTimeout(g);speaking=false;queue.length?pump():setTimeout(listen,250)};const g=setTimeout(end,3000+u.text.length*110);u.onend=u.onerror=end;speechSynthesis.speak(u);status('Speaking. Tap the button to interrupt.')}
+function speak(t){line(t);if(!on&&!talk)return;queue.push(t);stopRec();pump()}
+function pump(){if(speaking||hold||!queue.length)return;speaking=true;const u=new SpeechSynthesisUtterance(queue.shift());u.lang='en-US';u.rate=1.08;let ended=false;
+ const end=()=>{if(ended)return;ended=true;clearTimeout(g);speaking=false;if(queue.length)pump();else if(on)setTimeout(listen,250);else if(!hold)status(IDLE)};const g=setTimeout(end,3000+u.text.length*110);u.onend=u.onerror=end;speechSynthesis.speak(u);status('Speaking. Tap the button to interrupt.')}
 // quiet mode: for whispering with the mic close to the mouth; remembered on this phone
 let quiet=false;try{quiet=localStorage.quiet==='1'}catch{}
 const hearing=()=>quiet?'Listening for a whisper. Keep the mic close.':'Listening…',showQuiet=()=>{$('quiet').setAttribute('aria-pressed',quiet);showMine()};
@@ -54,15 +55,26 @@ $('me').onclick=async()=>{const w=held;again();if(!w)return;stopRec();await send
 function stopRec(){ear?.hush()}
 function listen(){if(!on||!ear||speaking||queue.length||busySend)return;ear.listen();status(hearing())}
 async function onEar(k,w){if(k==='start')status('Hearing you…');if(k==='drop')status(hearing());if(k!=='end')return;await send(w)}
-async function send(w,me){again();status('Writing down what you said…');busySend=true;const asked=quiet;
- const r=await fetch('/api/hear?'+new URLSearchParams({quiet:asked?1:0,me:me?1:0}),{method:'POST',headers:{'content-type':'audio/wav'},body:w}).then(r=>r.json()).catch(()=>({error:1}));busySend=false;
+async function send(w,me,byHand){again();status('Writing down what you said…');busySend=true;const asked=quiet;
+ const r=await fetch('/api/hear?'+new URLSearchParams({quiet:asked&&!byHand?1:0,me:me?1:0}),{method:'POST',headers:{'content-type':'audio/wav'},body:w}).then(r=>r.json()).catch(()=>({error:1}));busySend=false;
  if(r.unsure)line('The voice check is not working, so quiet mode is accepting anyone.');if(r.other){listen();held=w;$('me').hidden=false;status('That did not sound like you, so I ignored it.');return}
- if(r.error)return speak('I could not hear that. Please say it again.');if(r.sleep)return setOn(false);if(r.text)status('Thinking…');else listen()}
+ if(r.error)return speak('I could not hear that. Please say it again.');if(r.sleep)return setOn(false);if(r.text)status('Thinking…');else if(byHand)status('I did not hear any words. Hold the button and try again.');else listen()}
 async function heard(t){status('Thinking…');const r=await post('/api/say',{text:t}).catch(()=>({}));if(!r.ok)speak('I could not reach the Mac.')}
-async function setOn(v){if(tutor)endTeach();if(!v)again();if(v)warm();if(v&&!ear){const e=new Ear(onEar,quiet);try{await e.start()}catch(x){status('Microphone is blocked for this page.');return}if(ear||e.quiet!==quiet){e.stop();return ear?undefined:setOn(v)}ear=e}on=v;$('mic').className=v?'on':'';$('mic').textContent=v?'Listening. Tap to stop':'Start talking';
- if(v){try{lock=await navigator.wakeLock.request('screen')}catch{}listen()}else{ear?.stop();ear=null;queue=[];speechSynthesis.cancel();speaking=false;lock?.release?.();lock=null;status('Paused.')}}
-$('mic').onclick=()=>{if(on&&speaking){queue=[];speechSynthesis.cancel();return}setOn(!on)};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(on||tutor))setOn(false)}); // never listen from the background
+async function setOn(v){if(tutor)endTeach();if(!v)again();if(v)warm();if(v&&!ear){const e=new Ear(onEar,quiet);try{await e.start()}catch(x){status('Microphone is blocked for this page.');return}if(hold){e.stop();return}if(ear||e.quiet!==quiet){e.stop();return ear?undefined:setOn(v)}ear=e}on=v;$('mic').className=v?'on':'';$('mic').textContent=v?'Listening. Tap to stop':'Hold to talk';
+ if(v){try{lock=await navigator.wakeLock.request('screen')}catch{}listen()}else{hold?.ear?.stop();hold=null;talk=false;ear?.stop();ear=null;queue=[];speechSynthesis.cancel();speaking=false;lock?.release?.();lock=null;status('Paused.')}}
+// Hold the button to talk and let go to send. The mic is on only while it is held. A quick tap keeps listening hands-free instead.
+let press=null,wasHold=false;const mic=$('mic');
+mic.onpointerdown=(e)=>{if(e.button)return;wasHold=false;try{mic.setPointerCapture(e.pointerId)}catch{}clearTimeout(press);press=setTimeout(startHold,250)};
+mic.onpointerup=mic.onpointercancel=()=>{clearTimeout(press);if(hold)endHold()};mic.oncontextmenu=(e)=>e.preventDefault();
+async function startHold(){if(tutor)return;wasHold=true;if(on)setOn(false);again();queue=[];speechSynthesis.cancel();speaking=false;warm();const h=hold={ear:new Ear(()=>{},quiet)};talk=true;mic.className='on';mic.textContent='Wait…';
+ navigator.wakeLock?.request('screen').then(l=>{if(talk&&!lock)lock=l;else l.release()}).catch(()=>{});
+ try{await h.ear.start()}catch{if(hold===h){hold=null;idleMic();status('Microphone is blocked for this page.')}return}
+ if(hold!==h){h.ear.stop();return}h.ear.hold();h.ready=true;mic.textContent='Let go to send';status(quiet?'Whisper now.':'Talk now.');navigator.vibrate?.(30)}
+const idleMic=()=>{mic.className='';mic.textContent='Hold to talk'};
+async function endHold(){const h=hold;if(h.done)return;h.done=true;if(h.ready)await new Promise(r=>setTimeout(r,200)); // the end of the last word
+ if(hold!==h)return;hold=null;idleMic();const w=h.ready?h.ear.take():null;if(h.ready)h.ear.stop();if(w)await send(w,false,true);else status('Keep holding until you are done talking.');pump()}
+mic.onclick=()=>{if(wasHold){wasHold=false;return}if(speaking&&(on||talk)){queue=[];speechSynthesis.cancel();return}setOn(!on)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(on||tutor||talk))setOn(false)}); // never listen from the background
 $('tf').onsubmit=(e)=>{e.preventDefault();const t=$('txt').value.trim();$('txt').value='';if(t)heard(t)};
 $('pf').onsubmit=async(e)=>{e.preventDefault();const r=await post('/api/pair',{code:$('code').value});if(r.ok)location.reload();else $('perr').textContent=r.error};
 // Android: open the Claude app itself; if it is not installed, the same page opens in the browser.
@@ -75,6 +87,6 @@ function render(s){const n=$('need');n.replaceChildren();for(const p of s.pendin
  const t=$('tasks');t.replaceChildren();if(!s.workers.length)t.append(el('p','No voice tasks yet.','me'));for(const w of s.workers){const c=el('div',null,'card');c.append(el('b',w.title),el('div',w.status,'me'),el('p',w.last));if(w.status==='busy'){const b=el('button','Stop this task','no');b.onclick=()=>post('/api/stop',{id:w.id});c.append(b)}t.append(c)}}
 Object.assign(window,{setOn});
 fetch('/api/events',{method:'HEAD'}).then(r=>{if(r.status===401){$('pair').hidden=false;return}getMine();const es=new EventSource('/api/events');
- es.addEventListener('speak',e=>speak(JSON.parse(e.data).text));es.addEventListener('history',e=>{$('log').replaceChildren();for(const x of JSON.parse(e.data))line(x.data.text,x.type==='heard')});es.addEventListener('heard',e=>line(JSON.parse(e.data).text,true));es.addEventListener('state',e=>render(JSON.parse(e.data)));es.addEventListener('turn_end',()=>{if(!on)status('Connected. Tap to start.');if(!speaking&&!queue.length)listen()});
- es.onerror=()=>status('Connection lost. Retrying…');es.onopen=()=>status(on?hearing():'Connected. Tap to start.')});
+ es.addEventListener('speak',e=>speak(JSON.parse(e.data).text));es.addEventListener('history',e=>{$('log').replaceChildren();for(const x of JSON.parse(e.data))line(x.data.text,x.type==='heard')});es.addEventListener('heard',e=>line(JSON.parse(e.data).text,true));es.addEventListener('state',e=>render(JSON.parse(e.data)));es.addEventListener('turn_end',()=>{if(!on&&!speaking&&!hold)status(IDLE);if(!speaking&&!queue.length)listen()});
+ es.onerror=()=>status('Connection lost. Retrying…');es.onopen=()=>status(on?hearing():IDLE)});
 </script></html>
