@@ -19,7 +19,7 @@ cat > "$PLIST" <<P
 <plist version="1.0"><dict><key>Label</key><string>$LABEL</string>
 <key>ProgramArguments</key><array><string>$(command -v node)</string><string>$DIR/src/server.mjs</string></array>
 <key>WorkingDirectory</key><string>$HOME</string><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>
-<key>EnvironmentVariables</key><dict><key>PATH</key><string>$PATH</string><key>CLAUDE_BIN</key><string>$(command -v claude)</string></dict>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>$PATH</string><key>CLAUDE_BIN</key><string>$(command -v claude)</string>${CLAUDE_CONFIG_DIR:+<key>CLAUDE_CONFIG_DIR</key><string>$CLAUDE_CONFIG_DIR</string>}</dict>
 <key>StandardOutPath</key><string>$LOG</string><key>StandardErrorPath</key><string>$LOG</string></dict></plist>
 P
 plutil -lint "$PLIST" >/dev/null; stop; launchctl bootstrap "$DOM" "$PLIST"

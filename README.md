@@ -174,6 +174,8 @@ Copy `config.example.json` to `config.local.json`, then restart with `./setup.sh
 
 Environment variables: `VOICE_MODEL`, `PORT`, `CLAUDE_BIN`, `WHISPER_SERVER`. The login service doesn't read your shell's variables, so add these to its plist in `~/Library/LaunchAgents`. Running `./setup.sh` again rewrites that file.
 
+If you keep a second Claude Code sign-in in its own folder, run `CLAUDE_CONFIG_DIR=/path/to/folder ./setup.sh` and the service uses that sign-in and its sessions.
+
 "What's waiting on me?" also reads to-do ledgers if you keep them in `~/.claude/threads/<session id>.json`. See `src/ledger.mjs` for the format.
 
 **Cost and sign-in.** It uses your own Claude Code sign-in, so it counts towards your plan's usage. It ignores `ANTHROPIC_API_KEY` unless you set `CLAUDE_VOICE_USE_API_KEY=1`, which bills that key instead. This is for driving your own sessions. Anthropic doesn't allow offering Claude.ai login, or your plan, to other people through a product: use an API key for that, and read [their terms](https://code.claude.com/docs/en/legal-and-compliance).

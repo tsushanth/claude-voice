@@ -4,7 +4,7 @@
 import http from 'node:http';
 import { readFileSync, writeFileSync, copyFileSync, existsSync, renameSync, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { homedir } from 'node:os';
+import { configDir } from './ledger.mjs';
 import { fileURLToPath } from 'node:url';
 const root = new URL('..', import.meta.url).pathname, me = fileURLToPath(import.meta.url), MARK = '/src/ask.mjs';
 export function install(settings, on, command) {   // returns a changed copy; leaves every other hook alone
@@ -28,7 +28,7 @@ async function forward() {
   r.on('error', () => process.exit()); r.end(s);
 }
 if (process.argv[1] === me) {
-  const what = process.argv[2], file = homedir() + '/.claude/settings.json';
+  const what = process.argv[2], file = configDir() + '/settings.json';
   if (what === 'on' || what === 'off') { const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
     if (existsSync(file)) copyFileSync(file, file + '.bak-claude-voice'); writeFileSync(file + '.new', JSON.stringify(install(old, what === 'on', `"${process.execPath}" "${me}"`), null, 2) + '\n', { mode: 0o600 }); renameSync(file + '.new', file); console.log(`Dialogs on the phone page: ${what}`);
   } else forward();
