@@ -24,12 +24,14 @@ const post=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'content-t
 const warm=()=>post('/api/warm',{}).catch(()=>{});setInterval(()=>on&&warm(),120e3); // keep the speech model loaded while listening
 let on=false,ear=null,queue=[],speaking=false,lock=null,busySend=false,talk=false,hold=null; // talk: replies are spoken because the owner used hold to talk
 const IDLE='Hold to talk, or tap to keep listening.';
-const status=(t)=>$('live').textContent=t;
+let lost='';const status=(t)=>$('live').textContent=t===IDLE&&lost||t; // a speech problem stays on screen until something is read out
 function line(t,me){const p=el('div',(me?'You: ':'')+t,'card'+(me?' me':''));$('log').prepend(p);while($('log').children.length>40)$('log').lastChild.remove()}
 // speech out: the mic is off while speaking so it never hears itself
 function speak(t){line(t);if(!on&&!talk)return;queue.push(t);stopRec();pump()}
+// Chrome loses the phone's speech engine when that engine updates itself, and a page refresh does not bring it back. Say so instead of staying silent.
+const noVoice=(why)=>{const t=why==='not-allowed'?'Tap the page once so it can speak.':'Your phone could not read that out. Force stop Chrome (hold its icon, App info, Force stop), then open this page again.';if(lost!==t)line(t);status(lost=t)};
 function pump(){if(speaking||hold||!queue.length)return;speaking=true;const u=new SpeechSynthesisUtterance(queue.shift());u.lang='en-US';u.rate=1.08;let ended=false;
- const end=()=>{if(ended)return;ended=true;clearTimeout(g);speaking=false;if(queue.length)pump();else if(on)setTimeout(listen,250);else if(!hold)status(IDLE)};const g=setTimeout(end,3000+u.text.length*110);u.onend=u.onerror=end;speechSynthesis.speak(u);status('Speaking. Tap the button to interrupt.')}
+ const end=()=>{if(ended)return;ended=true;clearTimeout(g);speaking=false;if(queue.length)pump();else if(on)setTimeout(listen,250);else if(!hold)status(IDLE)};const g=setTimeout(end,3000+u.text.length*110);u.onstart=()=>lost='';u.onend=end;u.onerror=e=>{end();if(!['interrupted','canceled'].includes(e.error))noVoice(e.error)};speechSynthesis.speak(u);status('Speaking. Tap the button to interrupt.')}
 // quiet mode: for whispering with the mic close to the mouth; remembered on this phone
 let quiet=false;try{quiet=localStorage.quiet==='1'}catch{}
 const hearing=()=>quiet?'Listening for a whisper. Keep the mic close.':'Listening…',showQuiet=()=>{$('quiet').setAttribute('aria-pressed',quiet);showMine()};

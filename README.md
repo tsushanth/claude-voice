@@ -72,6 +72,8 @@ Tap **Teach it my whisper** and whisper ten short sentences once, and hands-free
 
 You can type instead of talking. Tap the button to interrupt while it's speaking.
 
+**If replies appear but you hear nothing on Android,** Chrome may have lost the phone's speech engine, which happens when that engine updates itself. Refreshing the page doesn't help. Force stop Chrome (hold its icon, **App info**, **Force stop**) and open the page again. Normal tabs come back; incognito tabs don't.
+
 ## Approvals
 
 Who is asking decides how you answer:
