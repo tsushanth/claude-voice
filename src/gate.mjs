@@ -40,6 +40,8 @@ export function classify(tool, input = {}) {
   if (SAFE_TOOLS.has(tool)) return { ask: false };
   return { ask: true, why: `use ${tool}` };   // unknown tools always ask
 }
+// in words, for a dialog that another session already decided to show
+export const wants = (tool, input) => classify(tool, input).why ?? (tool === 'Bash' ? 'run a command' : /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool) ? 'change a file' : tool.startsWith('mcp__') ? `use ${tool.split('__')[1]}` : `use ${tool}`);
 export function detail(tool, input = {}) {
   return tool === 'Bash' ? String(input.command ?? '') : JSON.stringify(input, null, 1);
 }

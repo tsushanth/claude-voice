@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { homedir, networkInterfaces } from 'node:os';
 import { Auth } from './auth.mjs';
 import { Pending } from './pending.mjs';
@@ -11,14 +12,16 @@ spawn('/usr/bin/caffeinate', ['-s', '-w', String(process.pid)], { stdio: 'ignore
 const PORT = +(process.env.PORT ?? 8791), root = new URL('..', import.meta.url).pathname;
 const auth = new Auth(root + 'state/auth.json'), clients = new Set(), log = [];
 const voice = new Voice(root + 'state/voice.json', await loadModel(root + 'models/voice.onnx'));
+const hookKey = randomBytes(32).toString('hex'); writeFileSync(root + 'state/hook.key', hookKey, { mode: 0o600 });   // lets ask.mjs on this Mac in, nobody else
 let seq = 0;
 const emit = (type, data) => { const e = { n: ++seq, type, data }; if (type !== 'state') { log.push(e); if (log.length > 60) log.shift(); } for (const c of clients) c.write(`id: ${e.n}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
 const pending = new Pending({ timeoutMs: 30 * 60e3, onChange: (item) => { bridge.changed();
+  if (item?.tapOnly) return void setTimeout(() => { if (pending.items.has(item.id)) emit('speak', { text: item.kind === 'question' ? `${item.label} is asking you something. Tap your answer on the screen.` : `${item.label} wants to ${item.why}. Check the screen and tap to answer.` }); }, 6e3);   // quiet if it was answered at the Mac
   if (item?.kind === 'approval') emit('speak', { text: `${item.label} wants to ${item.why}. Check the screen and tap to approve.` });
   if (item?.kind === 'question') bridge.event(`Task "${item.label}" asks the owner (question id ${item.id}): ${JSON.stringify(item.questions)}`); } });
 const bridge = new Bridge({ pending, emit, bin: process.env.CLAUDE_BIN ?? homedir() + '/.local/bin/claude', model: process.env.VOICE_MODEL ?? 'claude-haiku-5-5' });
 bridge.start(); setInterval(() => { if (clients.size || bridge.watches.size) bridge.poll(); }, 8e3); if (!process.env.NO_STT) startStt(root); setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 20e3);
-const body = (req) => new Promise((ok, no) => { let s = ''; req.on('data', (d) => { s += d; if (s.length > 2e4) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
+const body = (req, most = 2e4) => new Promise((ok, no) => { let s = ''; req.on('data', (d) => { s += d; if (s.length > most) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } }); });
 const cookie = (req) => /(?:^|;\s*)cv=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
 const handler = async (req, res) => {
   const send = (c, o, h = {}) => { res.writeHead(c, { 'content-type': 'application/json', 'cache-control': 'no-store', ...h }); res.end(JSON.stringify(o)); };
@@ -26,6 +29,8 @@ const handler = async (req, res) => {
     const path = req.url.split('?')[0];
     if (req.method === 'GET' && path === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); return res.end(readFileSync(root + 'public/index.html')); }
     if (req.method === 'GET' && path === '/ear.js') { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return res.end(readFileSync(root + 'public/ear.js')); }
+    if (req.method === 'POST' && path === '/api/ask') { if (req.headers['x-hook-key'] !== hookKey || !/127\.0\.0\.1$/.test(req.socket.remoteAddress)) return send(403, {});
+      const gone = new AbortController(); res.on('close', () => gone.abort()); const r = await bridge.dialog(await body(req, 2e7), gone.signal); return r ? send(200, r) : res.writeHead(204).end(); }
     if (req.method === 'POST') {   // same-origin JSON only
       const host = req.headers['x-forwarded-host'] ?? req.headers.host, o = req.headers.origin;
       if (!o || new URL(o).host !== host || !/^(application\/json|audio\/wav)/.test(req.headers['content-type'] ?? '')) return send(403, { error: 'origin' });

@@ -79,9 +79,18 @@ Who is asking decides how you answer:
 | A **voice task** asks a question | Say your choice, or tap it on the page |
 | A **voice task** wants to do something risky, such as delete or push | Tap **Approve once** or **Decline** on the page. Your voice can't approve it. |
 | An **open session** asks you something ordinary | Say the answer, and it's passed on |
-| An **open session** needs your own approval, or shows a Claude Code permission prompt | Tap **Open** next to it and answer in the Claude app |
+| An **open session** shows a permission prompt or a list of choices | Tap your answer on its card on the page, once you've [turned that on](#dialogs-from-open-sessions) |
+| An **open session** says it needs your own approval | Tap **Open** next to it and type your answer in the Claude app |
 
 **Why your voice isn't enough for the last one:** your words reach an open session as a message relayed from another session, and Claude Code doesn't treat that as your consent. A permission prompt also needs a button press, not a message.
+
+### Dialogs from open sessions
+
+```bash
+node src/ask.mjs on     # "off" takes it out again
+```
+
+This adds a [`PermissionRequest` hook](https://code.claude.com/docs/en/hooks#permissionrequest) to `~/.claude/settings.json` and keeps a backup next to it. From then on, a dialog in any session on your Mac also shows as a card on the page. It stays open on the Mac too, and the first answer counts. If the voice service is off, only the Mac shows it. Plan approvals still need the session's own window.
 
 **Open** takes you to that session's chat in the Claude app, or in the browser if the app isn't installed. It appears only for sessions with [Remote Control](https://code.claude.com/docs/en/remote-control) on. To be asked less often, write down in your `CLAUDE.md` what sessions may do without checking with you.
 
@@ -122,7 +131,8 @@ Read this before you rely on it.
 - **Voice tasks run without the usual permission prompts.** Instead, `src/gate.mjs` decides what needs a tap: deletes, pushes, pull request changes, deploys, sends, other machines, databases, protected settings and tools it doesn't know. Everything else, including file edits and ordinary shell commands, just runs.
 - **The gate isn't a sandbox.** It reads the text of the command, so a script that hides a risky action isn't caught. It guards against mistakes and misheard words, not hostile code.
 - **The gate doesn't cover sessions you already had open.** Those follow their own permission settings.
-- If you don't tap within 30 minutes, the answer is no.
+- If you don't tap a voice task's request within 30 minutes, the answer is no. A dialog from an open session just stays open.
+- With dialogs from open sessions turned on, a paired phone can approve anything those sessions ask for. Only a tap can, never your voice.
 - Work starts only from something you said or typed, never because a session's report suggested it.
 - The server listens only on localhost and your Tailscale address. Don't put it on the public internet.
 - The Mac stores only a hash of the phone's key. To unpair every phone, delete `state/auth.json`.
@@ -177,6 +187,7 @@ It's small, with no build step.
 | `src/bridge.mjs` | The voice line, its tools and the voice tasks |
 | `src/live.mjs` | Passes messages to open sessions and finds their answers |
 | `src/gate.mjs` | Decides what needs a tap |
+| `src/ask.mjs` | Shows dialogs from open sessions on the page |
 | `src/pending.mjs` | Approvals and questions waiting for you |
 | `src/ledger.mjs` | Lists open sessions |
 
