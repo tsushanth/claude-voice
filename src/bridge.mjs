@@ -1,5 +1,6 @@
 import { query, tool, createSdkMcpServer, getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { notes } from './config.mjs';
 import { homedir } from 'node:os';
 import { classify, detail, wants } from './gate.mjs';
 import { randomBytes } from 'node:crypto';
@@ -133,7 +134,7 @@ export class Bridge {
   }
   start() {
     this.inbox = new Inbox(); this.sent = sentencer((s) => this.emit('speak', { text: s }));
-    this.front = this.queryFn({ prompt: this.inbox, options: { model: this.model, cwd: homedir(), env: planEnv(), systemPrompt: VOICE_PROMPT, settingSources: [], tools: [], includePartialMessages: true, persistSession: false, thinking: { type: 'disabled' },
+    this.front = this.queryFn({ prompt: this.inbox, options: { model: this.model, cwd: homedir(), env: planEnv(), systemPrompt: notes ? `${VOICE_PROMPT}\nThe owner's notes about this Mac:\n${notes}` : VOICE_PROMPT, settingSources: [], tools: [], includePartialMessages: true, persistSession: false, thinking: { type: 'disabled' },
       mcpServers: { line: createSdkMcpServer({ name: 'line', version: '1', tools: this.tools() }) }, allowedTools: ['mcp__line__*'], canUseTool: async (n) => n.startsWith('mcp__line__') ? { behavior: 'allow' } : { behavior: 'deny', message: 'not available' } } });
     this.done = this.pumpFront();
   }
