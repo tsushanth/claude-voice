@@ -1,4 +1,5 @@
 {
   "words": ["MyApp", "Kubernetes", "names speech recognition gets wrong"],
-  "alwaysAsk": ["my-release-script", "another regular expression"]
+  "alwaysAsk": ["my-release-script", "another regular expression"],
+  "notes": "My website lives in ~/code/site. To publish a preview, start a task that runs ~/bin/preview.sh."
 }
