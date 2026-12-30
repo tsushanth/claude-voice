@@ -172,6 +172,7 @@ Copy `config.example.json` to `config.local.json`, then restart with `./setup.sh
 - `words`: names that speech recognition gets wrong
 - `alwaysAsk`: extra commands that should always need a tap, as regular expressions
 - `notes`: what the voice line should know about this Mac, such as where projects live or a script a task can run (up to 2,000 characters)
+- `commands`: fixed commands you can run by voice, such as "sync now". Each has `run` (the program and its arguments) and `about` (what it does, so the voice line knows when you mean it). It runs exactly as written, with no tap, only when you ask for it, and the result is read out
 
 Environment variables: `VOICE_MODEL`, `PORT`, `CLAUDE_BIN`, `WHISPER_SERVER`. The login service doesn't read your shell's variables, so add these to its plist in `~/Library/LaunchAgents`. Running `./setup.sh` again rewrites that file.
 
