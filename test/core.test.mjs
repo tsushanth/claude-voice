@@ -94,3 +94,7 @@ test('an owner command runs exactly as configured, only from a spoken turn, once
   while (heard.length < 2) await new Promise((r) => setTimeout(r, 20));
   assert.ok(heard.some((x) => /"hello" finished.*hi 1/s.test(x))); assert.ok(heard.some((x) => /"bad" failed.*broke/s.test(x))); assert.equal(b.command('constructor'), 'No such command.');
   assert.ok(!new Bridge({ pending: new Pending({ timeoutMs: 10 }), emit() {}, live: async () => [], cmds: {} }).tools().some((x) => x.name === 'run_command')); });
+import { Notices } from '../src/pending.mjs';
+test('a warning is spoken once, stays until cleared, and hiding lasts until it clears', () => { const said = [], n = new Notices((t) => t && said.push(t));
+  n.set('disk', 'low 4'); n.set('disk', 'low 4'); n.set('disk', 'low 3'); assert.deepEqual(said, ['low 4']); assert.deepEqual(n.list(), [{ id: 'disk', text: 'low 3' }]);
+  assert.equal(n.hide('disk'), true); n.set('disk', 'low 2'); assert.deepEqual(n.list(), []); n.clear('disk'); n.set('disk', 'low 1'); assert.deepEqual(said, ['low 4', 'low 1']); assert.equal(n.list().length, 1); assert.equal(n.hide('nope'), false); });

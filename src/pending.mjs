@@ -24,3 +24,11 @@ export class Pending {
     return { ok: true };
   }
 }
+// Warnings from this Mac's own jobs (see notice.mjs). Each stays until the job clears it; hiding one lasts until then too.
+export class Notices {
+  constructor(onChange = () => {}) { this.items = new Map(); this.onChange = onChange; }
+  set(id, text) { const old = this.items.get(id); if (old?.text === text) return; this.items.set(id, { id, text, hidden: old?.hidden ?? false }); this.onChange(old ? null : text); }   // spoken once, when it first appears
+  clear(id) { if (this.items.delete(id)) this.onChange(null); }
+  hide(id) { const n = this.items.get(id); if (!n) return false; n.hidden = true; this.onChange(null); return true; }
+  list() { return [...this.items.values()].filter((n) => !n.hidden).map(({ id, text }) => ({ id, text })); }
+}
