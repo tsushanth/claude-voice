@@ -98,6 +98,15 @@ This adds a [`PermissionRequest` hook](https://code.claude.com/docs/en/hooks#per
 
 **Open** takes you to that session's chat in the Claude app, or in the browser if the app isn't installed. It appears only for sessions with [Remote Control](https://code.claude.com/docs/en/remote-control) on. To be asked less often, write down in your `CLAUDE.md` what sessions may do without checking with you.
 
+### Warnings from your own jobs
+
+```bash
+node src/notice.mjs disk "The disk is almost full."   # show it, or update its text
+node src/notice.mjs disk                              # clear it
+```
+
+A script on your Mac can put a warning at the top of the page this way. It stays until the script clears it or you hide it. It's read out loud if you're talking with the page when it arrives. If the page is closed, you see it the next time you open it.
+
 ## Set up
 
 You need:
