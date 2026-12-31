@@ -14,13 +14,15 @@ button{font:600 17px system-ui;border:0;border-radius:12px;padding:14px;color:#0
 @media(max-height:520px){#mic{min-height:48px}footer{padding:6px 16px 8px}#tf{display:none}main{padding-bottom:110px}}
 form{display:flex;gap:8px;margin-top:8px}input{flex:1;min-width:0;font:17px system-ui;padding:12px;border-radius:12px;border:1px solid #39424a;background:var(--card);color:var(--fg)}
 </style>
-<main><section id="mine" class="card" hidden></section><section id="pair" hidden><h2>Pair this phone</h2><form id="pf"><input id="code" aria-label="Pairing code" placeholder="Code from the Mac" autocapitalize="off" autocomplete="off"><button class="go">Pair</button></form><p id="perr"></p></section>
+<main><section id="mine" class="card" hidden></section><section id="pair" hidden><h2>Pair this device</h2><form id="pf"><input id="code" aria-label="Pairing code" placeholder="Code from the Mac" autocapitalize="off" autocomplete="off"><button class="go">Pair</button></form><p id="perr"></p></section>
 <section id="need"></section><h2 id="sh">Sessions on your Mac</h2><section id="sess"></section><h2>Tasks</h2><section id="tasks"></section><h2>Conversation</h2><section id="log"></section></main>
 <footer><div class="top"><div id="live" role="status">Hold to talk, or tap to keep listening.</div><button id="me" class="go" hidden>That was me</button><button id="quiet" aria-pressed="false">Quiet mode</button></div><button id="mic">Hold to talk</button>
 <form id="tf"><input id="txt" aria-label="Type instead" placeholder="Or type here" autocomplete="off"><button>Send</button></form></footer>
 <script type="module">import{Ear}from'/ear.js';
 const $=(i)=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
-const post=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(r.status===401)$('pair').hidden=false;return{status:r.status,...await r.json()}};
+// Nothing works before pairing, so say that instead of 'I could not hear you'.
+const unpaired=()=>{$('pair').hidden=false;status('This browser is not paired yet. Type the code from your Mac first.');$('pair').scrollIntoView({block:'center'});$('code').focus();return true};
+const post=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(r.status===401)unpaired();return{status:r.status,...await r.json()}};
 const warm=()=>post('/api/warm',{}).catch(()=>{});setInterval(()=>on&&warm(),120e3); // keep the speech model loaded while listening
 let on=false,ear=null,queue=[],speaking=false,lock=null,busySend=false,talk=false,hold=null; // talk: replies are spoken because the owner used hold to talk
 const IDLE='Hold to talk, or tap to keep listening.';
@@ -58,15 +60,15 @@ function stopRec(){ear?.hush()}
 function listen(){if(!on||!ear||speaking||queue.length||busySend)return;ear.listen();status(hearing())}
 async function onEar(k,w){if(k==='start')status('Hearing you…');if(k==='drop')status(hearing());if(k!=='end')return;await send(w)}
 async function send(w,me,byHand){again();status('Writing down what you said…');busySend=true;const asked=quiet;
- const r=await fetch('/api/hear?'+new URLSearchParams({quiet:asked&&!byHand?1:0,me:me?1:0}),{method:'POST',headers:{'content-type':'audio/wav'},body:w}).then(r=>r.json()).catch(()=>({error:1}));busySend=false;
+ const r=await fetch('/api/hear?'+new URLSearchParams({quiet:asked&&!byHand?1:0,me:me?1:0}),{method:'POST',headers:{'content-type':'audio/wav'},body:w}).then(r=>r.status===401?{locked:1}:r.json()).catch(()=>({error:1}));busySend=false;if(r.locked){setOn(false);return unpaired()}
  if(r.unsure)line('The voice check is not working, so quiet mode is accepting anyone.');if(r.other){listen();held=w;$('me').hidden=false;status('That did not sound like you, so I ignored it.');return}
  if(r.error)return speak('I could not hear that. Please say it again.');if(r.sleep)return setOn(false);if(r.text)status('Thinking…');else if(byHand)status('I did not hear any words. Hold the button and try again.');else listen()}
-async function heard(t){status('Thinking…');const r=await post('/api/say',{text:t}).catch(()=>({}));if(!r.ok)speak('I could not reach the Mac.')}
+async function heard(t){status('Thinking…');const r=await post('/api/say',{text:t}).catch(()=>({}));if(!r.ok&&r.status!==401)speak('I could not reach the Mac.')}
 async function setOn(v){if(tutor)endTeach();if(!v)again();if(v)warm();if(v&&!ear){const e=new Ear(onEar,quiet);try{await e.start()}catch(x){status('Microphone is blocked for this page.');return}if(hold){e.stop();return}if(ear||e.quiet!==quiet){e.stop();return ear?undefined:setOn(v)}ear=e}on=v;$('mic').className=v?'on':'';$('mic').textContent=v?'Listening. Tap to stop':'Hold to talk';
  if(v){try{lock=await navigator.wakeLock.request('screen')}catch{}listen()}else{hold?.ear?.stop();hold=null;talk=false;ear?.stop();ear=null;queue=[];speechSynthesis.cancel();speaking=false;lock?.release?.();lock=null;status('Paused.')}}
 // Hold the button to talk and let go to send. The mic is on only while it is held. A quick tap keeps listening hands-free instead.
 let press=null,wasHold=false;const mic=$('mic');
-mic.onpointerdown=(e)=>{if(e.button)return;wasHold=false;try{mic.setPointerCapture(e.pointerId)}catch{}clearTimeout(press);press=setTimeout(startHold,250)};
+mic.onpointerdown=(e)=>{if(e.button||!$('pair').hidden)return;wasHold=false;try{mic.setPointerCapture(e.pointerId)}catch{}clearTimeout(press);press=setTimeout(startHold,250)};
 mic.onpointerup=mic.onpointercancel=()=>{clearTimeout(press);if(hold)endHold()};mic.oncontextmenu=(e)=>e.preventDefault();
 async function startHold(){if(tutor)return;wasHold=true;if(on)setOn(false);again();queue=[];speechSynthesis.cancel();speaking=false;warm();const h=hold={ear:new Ear(()=>{},quiet)};talk=true;mic.className='on';mic.textContent='Wait…';
  navigator.wakeLock?.request('screen').then(l=>{if(talk&&!lock)lock=l;else l.release()}).catch(()=>{});
@@ -75,7 +77,7 @@ async function startHold(){if(tutor)return;wasHold=true;if(on)setOn(false);again
 const idleMic=()=>{mic.className='';mic.textContent='Hold to talk'};
 async function endHold(){const h=hold;if(h.done)return;h.done=true;if(h.ready)await new Promise(r=>setTimeout(r,200)); // the end of the last word
  if(hold!==h)return;hold=null;idleMic();const w=h.ready?h.ear.take():null;if(h.ready)h.ear.stop();if(w)await send(w,false,true);else status('Keep holding until you are done talking.');pump()}
-mic.onclick=()=>{if(wasHold){wasHold=false;return}if(speaking&&(on||talk)){queue=[];speechSynthesis.cancel();return}setOn(!on)};
+mic.onclick=()=>{if(!$('pair').hidden)return unpaired();if(wasHold){wasHold=false;return}if(speaking&&(on||talk)){queue=[];speechSynthesis.cancel();return}setOn(!on)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(on||tutor||talk))setOn(false)}); // never listen from the background
 $('tf').onsubmit=(e)=>{e.preventDefault();const t=$('txt').value.trim();$('txt').value='';if(t)heard(t)};
 $('pf').onsubmit=async(e)=>{e.preventDefault();const r=await post('/api/pair',{code:$('code').value});if(r.ok)location.reload();else $('perr').textContent=r.error};
@@ -89,7 +91,7 @@ function render(s){const n=$('need');n.replaceChildren();for(const x of s.notice
  const l=$('sess');l.replaceChildren();$('sh').textContent=`Sessions on your Mac (${(s.sessions||[]).length})`;for(const x of s.sessions||[]){const b=el('button',null,'s'+(x.waiting?' w':''));b.append(el('span',x.name),el('span',x.asked?'asked, waiting for its answer':x.status+(x.waiting?`, ${x.waiting} for you`:'')));b.onclick=()=>heard(`Where does the session "${x.name}" stand, and what does it need from me?`);const w=el('div',null,'sr'),ask=s.pending.some(p=>p.session===x.id);w.append(b);if(ask){const a=el('button','Answer','op');a.onclick=()=>document.querySelector(`[data-s="${x.id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});w.append(a)}else if(x.link){const a=el('a','Open','op');a.href=openIn(x.link);a.setAttribute('aria-label','Open '+x.name+' in Claude');w.append(a)}l.append(w)}
  const t=$('tasks');t.replaceChildren();if(!s.workers.length)t.append(el('p','No voice tasks yet.','me'));for(const w of s.workers){const c=el('div',null,'card');c.append(el('b',w.title),el('div',w.status,'me'),el('p',w.last));if(w.status==='busy'){const b=el('button','Stop this task','no');b.onclick=()=>post('/api/stop',{id:w.id});c.append(b)}t.append(c)}}
 Object.assign(window,{setOn});
-fetch('/api/events',{method:'HEAD'}).then(r=>{if(r.status===401){$('pair').hidden=false;return}getMine();const es=new EventSource('/api/events');
+fetch('/api/events',{method:'HEAD'}).then(r=>{if(r.status===401)return unpaired();getMine();const es=new EventSource('/api/events');
  es.addEventListener('speak',e=>speak(JSON.parse(e.data).text));es.addEventListener('history',e=>{$('log').replaceChildren();for(const x of JSON.parse(e.data))line(x.data.text,x.type==='heard')});es.addEventListener('heard',e=>line(JSON.parse(e.data).text,true));es.addEventListener('state',e=>render(JSON.parse(e.data)));es.addEventListener('turn_end',()=>{if(!on&&!speaking&&!hold)status(IDLE);if(!speaking&&!queue.length)listen()});
  es.onerror=()=>status('Connection lost. Retrying…');es.onopen=()=>status(on?hearing():IDLE)});
 </script></html>
