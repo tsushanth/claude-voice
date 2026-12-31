@@ -6,7 +6,7 @@ import { homedir, networkInterfaces } from 'node:os';
 import { Auth } from './auth.mjs';
 import { Pending, Notices } from './pending.mjs';
 import { Bridge } from './bridge.mjs';
-import { startStt, hear, hasSpeech, isSleep, warm } from './stt.mjs';
+import { startStt, hear, hasSpeech, isSleep, warm, speechLoaded } from './stt.mjs';
 import { Voice, loadModel } from './voice.mjs';
 spawn('/usr/bin/caffeinate', ['-s', '-w', String(process.pid)], { stdio: 'ignore' });   // stay awake while plugged in
 const PORT = +(process.env.PORT ?? 8791), root = new URL('..', import.meta.url).pathname;
@@ -40,7 +40,7 @@ const handler = async (req, res) => {
       if (path === '/api/pair') { const s = auth.pair((await body(req)).code ?? ''); return s ? send(200, { ok: true }, { 'set-cookie': `cv=${s}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` }) : send(403, { error: 'wrong or expired code' }); }
     }
     if (!auth.check(cookie(req))) return send(401, { error: 'pair first' });
-    if (path === '/api/events') { if (req.method === 'HEAD') return send(200, {}); res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); clients.add(res); warm(); bridge.poll(); req.on('close', () => clients.delete(res));
+    if (path === '/api/events') { if (req.method === 'HEAD') return send(200, {}); res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); clients.add(res); if (speechLoaded()) warm(); bridge.poll(); req.on('close', () => clients.delete(res));
       const last = +(req.headers['last-event-id'] ?? 0); if (last) { for (const e of log) if (e.n > last) res.write(`id: ${e.n}\nevent: ${e.type}\ndata: ${JSON.stringify(e.data)}\n\n`);
       } else res.write(`event: history\ndata: ${JSON.stringify(log.filter((e) => e.type === 'speak' || e.type === 'heard').slice(-30))}\n\n`);
       return res.write(`event: state\ndata: ${JSON.stringify(bridge.state())}\n\n`); }

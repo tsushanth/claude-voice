@@ -98,3 +98,13 @@ import { Notices } from '../src/pending.mjs';
 test('a warning is spoken once, stays until cleared, and hiding lasts until it clears', () => { const said = [], n = new Notices((t) => t && said.push(t));
   n.set('disk', 'low 4'); n.set('disk', 'low 4'); n.set('disk', 'low 3'); assert.deepEqual(said, ['low 4']); assert.deepEqual(n.list(), [{ id: 'disk', text: 'low 3' }]);
   assert.equal(n.hide('disk'), true); n.set('disk', 'low 2'); assert.deepEqual(n.list(), []); n.clear('disk'); n.set('disk', 'low 1'); assert.deepEqual(said, ['low 4', 'low 1']); assert.equal(n.list().length, 1); assert.equal(n.hide('nope'), false); });
+import { Helper } from '../src/stt.mjs'; import { EventEmitter } from 'node:events';
+test('the speech model loads on first use, is shared, leaves when idle, and otherwise stays up', async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let starts = 0, ready = 0; const live = [];
+  const start = () => { starts++; const p = new EventEmitter(); p.kill = () => { live.splice(live.indexOf(p), 1); p.emit('exit'); }; live.push(p); return p; };
+  const h = new Helper({ start, ready: async () => { await wait(10); ready++; }, idleMs: 60, retryMs: 5 }); assert.equal(starts, 0);
+  const seen = []; await Promise.all([h.use(async () => seen.push(ready)), h.use(async () => seen.push(ready))]); assert.deepEqual([starts, ready, seen], [1, 1, [1, 1]]);
+  await wait(30); await h.use(async () => {}); await wait(40); assert.equal(live.length, 1); await wait(50); assert.equal(live.length, 0); await wait(20); assert.equal(starts, 1);
+  await h.use(() => wait(90)); assert.equal(starts, 2); assert.equal(live.length, 1); h.stop(); assert.equal(live.length, 0);
+  await assert.rejects(h.use(async () => { throw new Error('x'); })); await wait(80); assert.equal(live.length, 0);
+  const on = new Helper({ start, ready, retryMs: 5 }); assert.equal(live.length, 1); live[0].kill(); await wait(20); assert.equal(live.length, 1); on.idleMs = 1; on.stop(); });
