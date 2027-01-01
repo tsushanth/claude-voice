@@ -108,3 +108,8 @@ test('the speech model loads on first use, is shared, leaves when idle, and othe
   await h.use(() => wait(90)); assert.equal(starts, 2); assert.equal(live.length, 1); h.stop(); assert.equal(live.length, 0);
   await assert.rejects(h.use(async () => { throw new Error('x'); })); await wait(80); assert.equal(live.length, 0);
   const on = new Helper({ start, ready, retryMs: 5 }); assert.equal(live.length, 1); live[0].kill(); await wait(20); assert.equal(live.length, 1); on.idleMs = 1; on.stop(); });
+test('the processes the voice page starts carry their own names, never a session\'s', async () => {
+  const names = [], q = ({ options }) => { names.push(options.extraArgs?.name); return (async function* () {})(); };
+  await relay({ queryFn: q, to: 'A', message: 'M' }); const b = new Bridge({ pending: { list: () => [] }, emit() {}, bin: '', queryFn: q, cmds: {} }); b.start(); b.spawn({ title: 'T', text: 'x' });
+  assert.deepEqual(names, ['Voice line sender', 'Voice line', 'Voice task: T']);
+});

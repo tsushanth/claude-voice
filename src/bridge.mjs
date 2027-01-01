@@ -61,7 +61,7 @@ export class Bridge {
   spawn({ title, text, cwd = homedir(), resume }) {
     if ([...this.workers.values()].filter((w) => w.status === 'busy').length >= MAX_WORKERS) throw new Error(`${MAX_WORKERS} tasks are already running`);
     const id = `w${++this.n}`, inbox = new Inbox(), w = { id, title, status: 'busy', inbox, last: '', from: resume };
-    w.q = this.queryFn({ prompt: inbox, options: { cwd, resume, forkSession: resume ? true : undefined, env: { ...planEnv(), CLAUDE_VOICE_TASK: '1' }, permissionMode: 'acceptEdits',
+    w.q = this.queryFn({ prompt: inbox, options: { cwd, resume, forkSession: resume ? true : undefined, env: { ...planEnv(), CLAUDE_VOICE_TASK: '1' }, extraArgs: { name: `Voice task: ${title}` }, permissionMode: 'acceptEdits',
       settingSources: ['user', 'project', 'local'], systemPrompt: { type: 'preset', preset: 'claude_code', append: 'The owner is away and driving this session by voice. Do only what the latest message asks; do not pick up other open threads. If the request is unclear or has a real choice, use AskUserQuestion before acting: at most two questions, short options, readable aloud. End every turn with a plain spoken summary: what you did, what you did not do or could not verify, and what you need from the owner.' },
       hooks: { PreToolUse: [{ hooks: [this.hook(title)], timeout: WAIT_MS / 1000 + 120 }] }, canUseTool: (n, i, o) => this.canUse(title, n, i, o) } });
     this.workers.set(id, w); inbox.push(text); this.pump(w); this.changed(); return w;
@@ -144,7 +144,7 @@ export class Bridge {
   }
   start() {
     this.inbox = new Inbox(); this.sent = sentencer((s) => this.emit('speak', { text: s }));
-    this.front = this.queryFn({ prompt: this.inbox, options: { model: this.model, cwd: homedir(), env: planEnv(), systemPrompt: notes ? `${VOICE_PROMPT}\nThe owner's notes about this Mac:\n${notes}` : VOICE_PROMPT, settingSources: [], tools: [], includePartialMessages: true, persistSession: false, thinking: { type: 'disabled' },
+    this.front = this.queryFn({ prompt: this.inbox, options: { model: this.model, cwd: homedir(), env: planEnv(), systemPrompt: notes ? `${VOICE_PROMPT}\nThe owner's notes about this Mac:\n${notes}` : VOICE_PROMPT, settingSources: [], tools: [], includePartialMessages: true, persistSession: false, extraArgs: { name: 'Voice line' }, thinking: { type: 'disabled' },
       mcpServers: { line: createSdkMcpServer({ name: 'line', version: '1', tools: this.tools() }) }, allowedTools: ['mcp__line__*'], canUseTool: async (n) => n.startsWith('mcp__line__') ? { behavior: 'allow' } : { behavior: 'deny', message: 'not available' } } });
     this.done = this.pumpFront();
   }
